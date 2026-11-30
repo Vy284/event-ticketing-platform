@@ -1,0 +1,17 @@
+﻿@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
+@{ ViewData["Title"] = "Đặt vé thành công"; }
+
+<div class="panel text-center">
+    <div style="font-size:3rem">🎉</div>
+    <h3 class="page-title mb-1">Đặt vé thành công!</h3>
+    <p class="text-muted mb-0">Mã đơn <strong>@Model.OrderCode</strong> · @Model.EventTitle</p>
+</div>
+
+<partial name="_TicketCards" model="Model" />
+
+<div class="d-flex gap-2">
+    <a class="btn btn-brand" asp-controller="MyTickets" asp-action="Orders">Xem Vé của tôi</a>
+    <a class="btn btn-outline-brand" asp-controller="Events" asp-action="Index">Tiếp tục khám phá</a>
+</div>
+
+@section Scripts { <script src="~/js/tickets.js" asp-append-version="true"></script> }

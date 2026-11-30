@@ -1,0 +1,14 @@
+﻿using Checkout.Services;
+
+namespace Checkout.Extensions;
+
+public static class MyEventsModuleExtensions
+{
+    public static IServiceCollection AddMyEventsModule(this IServiceCollection services)
+    {
+        services.AddScoped<IEventOwnershipService, EventOwnershipService>();
+        services.AddScoped<IMyEventService, MyEventService>();
+        services.AddScoped<ICheckInService, CheckInService>();
+        return services;
+    }
+}

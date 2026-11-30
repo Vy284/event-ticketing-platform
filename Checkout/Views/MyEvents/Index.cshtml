@@ -1,0 +1,75 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.MyEvents.MyEventListItemViewModel>
+@{
+    ViewData["Title"] = "Sự kiện của tôi";
+    var cur = (EventStatus?)ViewBag.Status;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="page-title mb-0">Sự kiện của tôi</h2>
+    <a class="btn btn-brand" asp-action="Create">＋ Tạo sự kiện</a>
+</div>
+
+<div class="mb-3">
+    <a class="chip @(cur == null ? "chip-on" : "")" href="/MyEvents">Tất cả</a>
+    @foreach (var s in Enum.GetValues<EventStatus>())
+    {
+        <a class="chip @(cur == s ? "chip-on" : "")" href="/MyEvents?status=@s">@(s switch
+        {
+            EventStatus.Draft => "Nháp",
+            EventStatus.Pending => "Chờ duyệt",
+            EventStatus.Published => "Đang mở bán",
+            EventStatus.Rejected => "Bị từ chối",
+            _ => "Đã hủy"
+        })</a>
+    }
+</div>
+
+@if (!Model.Items.Any())
+{
+    <div class="empty">
+        <div style="font-size:3rem">📅</div>
+        <p>Chưa có sự kiện nào ở mục này.</p>
+        <a class="btn btn-brand" asp-action="Create">Tạo sự kiện đầu tiên</a>
+    </div>
+}
+else
+{
+    foreach (var ev in Model.Items)
+    {
+        <div class="my-ev">
+            <div class="my-ev-cover" style="@ev.CoverStyle"></div>
+            <div class="my-ev-main">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <strong>@ev.Title</strong>
+                    <partial name="_EventStatusBadge" model="ev.Status" />
+                </div>
+                <div class="text-muted small">
+                    🕒 @ev.StartTime.ToString("HH:mm dd/MM/yyyy") · 📍 @ev.Location · 🎫 @ev.Sold / @ev.Total vé đã bán
+                </div>
+                @if (ev.Status == EventStatus.Rejected && !string.IsNullOrEmpty(ev.RejectionReason))
+                {
+                    <div class="alert alert-danger py-2 mt-2 mb-0 small"><strong>Lý do từ chối:</strong> @ev.RejectionReason</div>
+                }
+            </div>
+            <div class="my-ev-actions">
+                @if (ev.Status == EventStatus.Draft || ev.Status == EventStatus.Rejected)
+                {
+                    <a class="btn btn-sm btn-outline-brand" asp-action="Edit" asp-route-id="@ev.Id">Sửa</a>
+                    <form asp-action="Submit" asp-route-id="@ev.Id" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-brand">Gửi duyệt</button>
+                    </form>
+                }
+                @if (ev.Status == EventStatus.Published)
+                {
+                    <a class="btn btn-sm btn-outline-brand" asp-controller="Events" asp-action="Details" asp-route-id="@ev.Id">Xem</a>
+                    <form asp-action="Cancel" asp-route-id="@ev.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('Hủy sự kiện này? Mọi đơn và vé sẽ bị hủy, người mua sẽ nhận email.');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Hủy sự kiện</button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+    @await Html.PartialAsync("_Pagination", Model)
+}

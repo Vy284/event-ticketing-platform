@@ -1,0 +1,32 @@
+﻿@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.Checkout.OrderListItemViewModel>
+@{ ViewData["Title"] = "Vé của tôi"; }
+
+<h2 class="page-title">Vé của tôi</h2>
+
+@if (!Model.Items.Any())
+{
+    <div class="empty">
+        <div style="font-size:3rem">🎫</div>
+        <p>Bạn chưa có đơn vé nào.</p>
+        <a class="btn btn-brand" asp-controller="Events" asp-action="Index">Khám phá sự kiện</a>
+    </div>
+}
+else
+{
+    foreach (var o in Model.Items)
+    {
+        <a class="order-row" asp-action="Details" asp-route-id="@o.Id">
+            <div>
+                <div class="fw-bold">@o.EventTitle</div>
+                <div class="text-muted small">
+                    @o.OrderCode · @o.TicketCount vé · 🕒 @o.EventStart.ToString("HH:mm dd/MM/yyyy")
+                </div>
+            </div>
+            <div class="text-end">
+                <partial name="_OrderStatusBadge" model="o.Status" />
+                <div class="fw-bold mt-1">@(o.TotalAmount == 0 ? "Miễn phí" : o.TotalAmount.ToString("N0") + " đ")</div>
+            </div>
+        </a>
+    }
+    @await Html.PartialAsync("_Pagination", Model)
+}

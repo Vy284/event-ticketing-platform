@@ -1,0 +1,46 @@
+﻿@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
+@{ ViewData["Title"] = "Thanh toán"; }
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="panel">
+            <h3 class="page-title mb-1">Thanh toán</h3>
+            <p class="text-muted">Đơn <strong>@Model.OrderCode</strong> · @Model.EventTitle · @Model.EventStart.ToString("HH:mm dd/MM/yyyy")</p>
+
+            <table class="table align-middle">
+                <thead><tr><th>Loại vé</th><th class="text-center">SL</th><th class="text-end">Đơn giá</th></tr></thead>
+                <tbody>
+                @foreach (var i in Model.Items)
+                {
+                    <tr><td>@i.TicketTypeName</td><td class="text-center">@i.Quantity</td><td class="text-end">@i.UnitPrice.ToString("N0") đ</td></tr>
+                }
+                </tbody>
+            </table>
+            <div class="total-row"><span>Tổng thanh toán</span><strong>@Model.TotalAmount.ToString("N0") đ</strong></div>
+
+            <div class="d-flex justify-content-between align-items-center bg-light rounded-3 p-3 mb-3">
+                <span>⏳ Giữ chỗ còn</span><span class="countdown" id="countdown"></span>
+            </div>
+
+            <form asp-action="PaymentResult" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                <button type="submit" name="success" value="true" class="btn btn-brand flex-fill">Thanh toán thành công</button>
+                <button type="submit" name="success" value="false" class="btn btn-outline-secondary flex-fill rounded-pill">Thanh toán thất bại</button>
+            </form>
+            <small class="text-muted d-block mt-3">Đây là trang thanh toán giả lập (sandbox) để demo.</small>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let s = @Model.RemainingSeconds;
+        const el = document.getElementById('countdown');
+        function tick() {
+            if (s <= 0) { el.textContent = 'Hết hạn'; location.reload(); return; }
+            el.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+            s--;
+            setTimeout(tick, 1000);
+        }
+        tick();
+    </script>
+}

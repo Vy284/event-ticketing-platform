@@ -1,0 +1,58 @@
+﻿@model Checkout.Models.ViewModels.Events.EventListPageViewModel
+@{
+    ViewData["Title"] = "Khám phá sự kiện";
+    var f = Model.Filter;
+}
+
+<h2 class="page-title">Khám phá sự kiện</h2>
+
+<form id="filter-form" class="filter-bar" method="get" asp-action="Index">
+    <input class="form-control" name="Keyword" value="@f.Keyword" placeholder="Tìm theo tên sự kiện..." />
+    <select class="form-select" name="CategoryId">
+        <option value="">Tất cả danh mục</option>
+        @foreach (var c in Model.Categories)
+        {
+            <option value="@c.Id" selected="@(f.CategoryId == c.Id)">@c.Name</option>
+        }
+    </select>
+    <input class="form-control" type="date" name="Date" value="@(f.Date?.ToString("yyyy-MM-dd"))" />
+    <input class="form-control" name="Location" value="@f.Location" placeholder="Địa điểm" />
+    <button class="btn btn-brand" type="submit">Tìm</button>
+</form>
+
+<div id="event-results">
+    @await Html.PartialAsync("_EventGrid", Model.Result)
+</div>
+
+@section Scripts {
+    <script>
+        const form = document.getElementById('filter-form');
+        const box = document.getElementById('event-results');
+        let timer;
+
+        async function load(page = 1, push = true) {
+            const params = new URLSearchParams(new FormData(form));
+            params.set('page', page);
+            [...params.keys()].forEach(k => { if (!params.get(k)) params.delete(k); });
+
+            box.classList.add('loading');
+            const res = await fetch('/Events/List?' + params.toString());
+            box.innerHTML = await res.text();
+            box.classList.remove('loading');
+
+            if (push) history.pushState(null, '', '/Events?' + params.toString());
+        }
+
+        form.addEventListener('submit', e => { e.preventDefault(); load(1); });
+        form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => load(1), 350); });
+
+        box.addEventListener('click', e => {
+            const a = e.target.closest('[data-page]');
+            if (!a) return;
+            e.preventDefault();
+            if (a.closest('.disabled')) return;
+            load(+a.dataset.page);
+            window.scrollTo({ top: box.offsetTop - 100, behavior: 'smooth' });
+        });
+    </script>
+}

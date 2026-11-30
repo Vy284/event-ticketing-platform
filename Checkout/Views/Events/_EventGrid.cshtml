@@ -1,0 +1,20 @@
+﻿@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.Events.EventCardViewModel>
+
+@if (!Model.Items.Any())
+{
+    <div class="empty">
+        <div style="font-size:3rem">🔍</div>
+        <p>Không tìm thấy sự kiện phù hợp.</p>
+    </div>
+}
+else
+{
+    <p class="text-muted mb-3">@Model.TotalItems sự kiện</p>
+    <div class="ev-grid">
+        @foreach (var card in Model.Items)
+        {
+            <partial name="_EventCard" model="card" />
+        }
+    </div>
+    @await Html.PartialAsync("_Pagination", Model)
+}

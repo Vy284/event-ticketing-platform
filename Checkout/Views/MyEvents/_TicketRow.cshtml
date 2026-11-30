@@ -1,0 +1,29 @@
+﻿@model Checkout.Models.ViewModels.MyEvents.TicketTypeFormViewModel
+<div class="tt-row">
+    <div class="tt-row-head">
+        <strong>Loại vé <span class="tt-no">1</span></strong>
+        <button type="button" class="btn btn-sm btn-link text-danger tt-del">Xóa</button>
+    </div>
+    <div class="row g-2">
+        <div class="col-md-6">
+            <label class="form-label small">Tên loại vé</label>
+            <input class="form-control" data-f="Name" value="@Model.Name" placeholder="VD: Vé thường" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Giá (VNĐ, 0 = miễn phí)</label>
+            <input type="number" min="0" step="1000" class="form-control" data-f="Price" value="@((long)Model.Price)" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Số lượng</label>
+            <input type="number" min="1" class="form-control" data-f="TotalQuantity" value="@Model.TotalQuantity" required />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small">Mở bán lúc</label>
+            <input type="datetime-local" class="form-control" data-f="SaleStartTime" value="@Model.SaleStartTime?.ToString("yyyy-MM-ddTHH:mm")" required />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small">Đóng bán lúc</label>
+            <input type="datetime-local" class="form-control" data-f="SaleEndTime" value="@Model.SaleEndTime?.ToString("yyyy-MM-ddTHH:mm")" required />
+        </div>
+    </div>
+</div>

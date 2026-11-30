@@ -1,0 +1,54 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
+@{ ViewData["Title"] = "Đơn " + Model.OrderCode; }
+
+<a asp-action="Orders" class="text-muted">← Quay lại Vé của tôi</a>
+
+<div class="panel mt-3">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+        <div>
+            <h3 class="page-title mb-1">@Model.EventTitle</h3>
+            <div class="text-muted">🕒 @Model.EventStart.ToString("HH:mm dd/MM/yyyy") · 📍 @Model.Location</div>
+            <div class="text-muted small mt-1">Mã đơn @Model.OrderCode · Đặt lúc @Model.CreatedAt.ToString("HH:mm dd/MM/yyyy")</div>
+        </div>
+        <partial name="_OrderStatusBadge" model="Model.Status" />
+    </div>
+
+    <table class="table align-middle mt-3 mb-2">
+        <tbody>
+        @foreach (var i in Model.Items)
+        {
+            <tr><td>@i.TicketTypeName × @i.Quantity</td><td class="text-end">@((i.UnitPrice * i.Quantity).ToString("N0")) đ</td></tr>
+        }
+        </tbody>
+    </table>
+    <div class="total-row mb-0"><span>Tổng</span><strong>@(Model.TotalAmount == 0 ? "Miễn phí" : Model.TotalAmount.ToString("N0") + " đ")</strong></div>
+
+    @if (Model.Status == OrderStatus.PendingPayment)
+    {
+        <a class="btn btn-brand mt-3" asp-controller="Checkout" asp-action="Payment" asp-route-id="@Model.Id">Tiếp tục thanh toán</a>
+    }
+</div>
+
+@if (Model.Status == OrderStatus.Paid)
+{
+    <h5 class="mt-4 mb-3">Vé của bạn (@Model.Tickets.Count)</h5>
+    <partial name="_TicketCards" model="Model" />
+
+    <div class="panel">
+        @if (Model.CanCancel)
+        {
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('Hủy cả đơn? Vé sẽ được trả về kho.');">
+                <button type="submit" class="btn btn-outline-danger rounded-pill px-4">Hủy đơn</button>
+                <small class="text-muted ms-2">Được hủy trước @Model.CancelDeadline.ToString("HH:mm dd/MM/yyyy").</small>
+            </form>
+        }
+        else
+        {
+            <small class="text-muted">Đơn này không còn trong thời hạn hủy (phải hủy trước giờ bắt đầu ít nhất 24 giờ).</small>
+        }
+    </div>
+}
+
+@section Scripts { <script src="~/js/tickets.js" asp-append-version="true"></script> }

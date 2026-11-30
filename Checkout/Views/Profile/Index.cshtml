@@ -1,0 +1,60 @@
+﻿@model Checkout.Models.ViewModels.Account.ProfileViewModel
+@{
+    ViewData["Title"] = "Hồ sơ";
+}
+
+<h2 class="page-title">Hồ sơ cá nhân</h2>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <form asp-action="Update" method="post" enctype="multipart/form-data" class="panel">
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+            <div class="d-flex align-items-center gap-3 mb-3">
+                @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+                {
+                    <img src="@Model.AvatarUrl" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover" />
+                }
+                else
+                {
+                    <div style="width:72px;height:72px;border-radius:50%;background:#e9e3fb;display:flex;align-items:center;justify-content:center;font-size:1.8rem">👤</div>
+                }
+                <div class="flex-grow-1">
+                    <label asp-for="AvatarFile" class="form-label small">Ảnh đại diện</label>
+                    <input asp-for="AvatarFile" class="form-control" accept=".jpg,.jpeg,.png,.webp" />
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <input class="form-control" value="@Model.Email" disabled />
+            </div>
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label"></label>
+                <input asp-for="FullName" class="form-control" />
+            </div>
+            <div class="mb-3">
+                <label asp-for="Bio" class="form-label"></label>
+                <textarea asp-for="Bio" rows="4" class="form-control"></textarea>
+            </div>
+            <button class="btn btn-brand">Lưu thay đổi</button>
+        </form>
+    </div>
+
+    <div class="col-lg-5">
+        <form asp-action="ChangePassword" method="post" class="panel">
+            <h5 class="mb-3">Đổi mật khẩu</h5>
+            <div class="mb-3">
+                <label class="form-label">Mật khẩu hiện tại</label>
+                <input type="password" name="CurrentPassword" class="form-control" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Mật khẩu mới</label>
+                <input type="password" name="NewPassword" class="form-control" minlength="6" required />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Nhập lại mật khẩu mới</label>
+                <input type="password" name="ConfirmPassword" class="form-control" required />
+            </div>
+            <button class="btn btn-outline-brand">Đổi mật khẩu</button>
+        </form>
+    </div>
+</div>

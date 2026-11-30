@@ -1,0 +1,25 @@
+﻿@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.Events.EventCardViewModel>
+@{ ViewData["Title"] = "Yêu thích"; }
+
+<h2 class="page-title">Sự kiện yêu thích</h2>
+
+<div data-favorites-page>
+    @if (!Model.Items.Any())
+    {
+        <div class="empty">
+            <div style="font-size:3rem">💜</div>
+            <p>Bạn chưa thả tim sự kiện nào.</p>
+            <a class="btn btn-brand" asp-controller="Events" asp-action="Index">Khám phá sự kiện</a>
+        </div>
+    }
+    else
+    {
+        <div class="ev-grid">
+            @foreach (var card in Model.Items)
+            {
+                <partial name="_EventCard" model="card" />
+            }
+        </div>
+        @await Html.PartialAsync("_Pagination", Model)
+    }
+</div>

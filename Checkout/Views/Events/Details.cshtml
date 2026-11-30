@@ -1,0 +1,114 @@
+﻿@model Checkout.Models.ViewModels.Events.EventDetailViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    var authed = User.Identity?.IsAuthenticated == true;
+    var isClient = User.IsInRole("Client");
+}
+
+<div class="detail-cover" style="@Model.CoverStyle"><div class="detail-cover-overlay"></div></div>
+
+<div class="row g-4 detail-body">
+    <div class="col-lg-8">
+        <div class="panel">
+            <span class="chip chip-static">@Model.CategoryName</span>
+            <div class="d-flex align-items-start justify-content-between gap-3">
+                <h1 class="detail-title">@Model.Title</h1>
+                <div class="text-center" style="flex:none">
+                    <button type="button" class="heart heart-lg @(Model.IsLiked ? "on" : "")" data-like="@Model.Id" title="Yêu thích">
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                    </button>
+                    <div class="small text-muted mt-1"><span data-like-count="@Model.Id">@Model.LikeCount</span> thích</div>
+                </div>
+            </div>
+            <div class="detail-facts">
+                <div>🗓 <strong>@Model.StartTime.ToString("dd/MM/yyyy HH:mm")</strong> – @Model.EndTime.ToString("HH:mm")</div>
+                <div>📍 @Model.Location</div>
+                <div>👤 Tổ chức bởi <strong>@Model.OrganizerName</strong></div>
+            </div>
+            @if (Model.IsOwner)
+            {
+                <a class="btn btn-sm btn-outline-brand mt-3 px-3" href="/MyEvents/Edit/@Model.Id">Quản lý sự kiện</a>
+            }
+            <h5 class="mt-4">Giới thiệu</h5>
+            <p class="detail-desc">@Model.Description</p>
+        </div>
+        @* TODO khi merge: <vc:community-panel event-id="@Model.Id" /> (M1) *@
+    </div>
+
+    <div class="col-lg-4">
+        <div class="panel sticky-panel">
+            <h5 class="mb-3">Chọn vé</h5>
+            <form id="reserve-form" asp-controller="Checkout" asp-action="Reserve" method="post">
+                <input type="hidden" name="EventId" value="@Model.Id" />
+                @for (var i = 0; i < Model.TicketTypes.Count; i++)
+                {
+                    var t = Model.TicketTypes[i];
+                    var max = t.CanBuy ? Math.Min(Model.MaxPerType, t.Available) : 0;
+                    <div class="tt @(t.CanBuy ? "" : "tt-off")" data-price="@((long)t.Price)">
+                        <div class="tt-top">
+                            <span>@t.Name</span>
+                            <span class="tt-price">@(t.Price == 0 ? "Miễn phí" : t.Price.ToString("N0") + "đ")</span>
+                        </div>
+                        <small class="text-muted">
+                            @(t.Available <= 0 ? "Hết vé" : t.CanBuy ? $"Còn {t.Available} vé" : "Chưa mở bán")
+                        </small>
+                        <input type="hidden" name="Items[@i].TicketTypeId" value="@t.Id" />
+                        <div class="stepper">
+                            <button type="button" class="step-btn" data-step="-1" disabled="@(!t.CanBuy)">−</button>
+                            <input class="step-input" name="Items[@i].Quantity" value="0" min="0" max="@max" readonly />
+                            <button type="button" class="step-btn" data-step="1" disabled="@(!t.CanBuy)">+</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="total-row"><span>Tổng cộng</span><strong id="total">0 đ</strong></div>
+
+                @if (!authed)
+                {
+                    <a class="btn btn-brand w-100"
+                       href="/Account/Login?returnUrl=@Uri.EscapeDataString(Context.Request.Path)">Đăng nhập để đặt vé</a>
+                }
+                else if (!isClient)
+                {
+                    <div class="alert alert-warning mb-0">Chỉ tài khoản Client mới đặt được vé.</div>
+                }
+                else
+                {
+                    <button id="reserve-btn" type="submit" class="btn btn-brand w-100" disabled>Đặt vé</button>
+                    <small class="text-muted d-block mt-2">Vé được giữ chỗ 10 phút để bạn thanh toán.</small>
+                }
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById('reserve-form');
+            const rows = [...form.querySelectorAll('.tt')];
+            const totalEl = document.getElementById('total');
+            const btn = document.getElementById('reserve-btn');
+
+            function refresh() {
+                let total = 0, count = 0;
+                rows.forEach(r => {
+                    const q = +r.querySelector('.step-input').value;
+                    total += q * +r.dataset.price;
+                    count += q;
+                });
+                totalEl.textContent = count === 0 ? '0 đ' : (total === 0 ? 'Miễn phí' : total.toLocaleString('vi-VN') + ' đ');
+                if (btn) btn.disabled = count === 0;
+            }
+
+            form.addEventListener('click', e => {
+                const b = e.target.closest('.step-btn');
+                if (!b) return;
+                const input = b.parentElement.querySelector('.step-input');
+                input.value = Math.min(+input.max, Math.max(0, +input.value + +b.dataset.step));
+                refresh();
+            });
+            refresh();
+        })();
+    </script>
+}

@@ -1,0 +1,9 @@
+﻿@model Checkout.Models.ViewModels.MyEvents.EventFormViewModel
+@{ ViewData["Title"] = "Tạo sự kiện"; }
+
+<h2 class="page-title">Tạo sự kiện mới</h2>
+<form asp-action="Create" method="post" enctype="multipart/form-data">
+    <partial name="_Form" model="Model" />
+</form>
+
+@section Scripts { <script src="~/js/event-form.js" asp-append-version="true"></script> }

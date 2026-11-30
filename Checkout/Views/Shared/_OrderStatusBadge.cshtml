@@ -1,0 +1,12 @@
+﻿@using Checkout.Models.Enums
+@model OrderStatus
+@{
+    var (text, cls) = Model switch
+    {
+        OrderStatus.Paid => ("Đã thanh toán", "ok"),
+        OrderStatus.PendingPayment => ("Chờ thanh toán", "wait"),
+        OrderStatus.Expired => ("Hết hạn", "off"),
+        _ => ("Đã hủy", "off")
+    };
+}
+<span class="status status-@cls">@text</span>

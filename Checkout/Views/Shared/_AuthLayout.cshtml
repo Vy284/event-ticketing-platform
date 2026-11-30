@@ -1,0 +1,29 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Ticketly</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <div class="auth-wrap">
+        <div class="auth-art">
+            <a class="auth-brand" href="/">🎟 Ticketly</a>
+            <div>
+                <h2>Mọi sự kiện bạn yêu thích,<br />trong một chiếc vé QR.</h2>
+                <p class="mb-0 opacity-75">Tìm sự kiện, giữ chỗ trong 10 phút, nhận vé điện tử và vào cổng chỉ với một lần quét.</p>
+            </div>
+        </div>
+        <div class="auth-form">
+            <div class="auth-card">@RenderBody()</div>
+        </div>
+    </div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

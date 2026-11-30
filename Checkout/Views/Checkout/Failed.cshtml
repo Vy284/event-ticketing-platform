@@ -1,0 +1,14 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
+@{ ViewData["Title"] = "Không thành công"; }
+
+<div class="panel text-center">
+    <div style="font-size:3rem">😕</div>
+    <h3 class="page-title mb-1">Đơn chưa hoàn tất</h3>
+    <p class="text-muted">
+        Đơn <strong>@Model.OrderCode</strong>
+        @(Model.Status == OrderStatus.Expired ? "đã hết thời gian giữ chỗ" : "đã bị hủy hoặc thanh toán thất bại").
+        Vé đã được trả về kho.
+    </p>
+    <a class="btn btn-brand" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId">Đặt lại</a>
+</div>

@@ -1,0 +1,31 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
+<div class="tickets" data-title="@Model.EventTitle"
+     data-start="@Model.EventStart.ToString("HH:mm · dd/MM/yyyy")" data-location="@Model.Location">
+    @foreach (var t in Model.Tickets)
+    {
+        var (text, cls) = t.Status switch
+        {
+            TicketStatus.Active => ("Hợp lệ", "ok"),
+            TicketStatus.Used => ("Đã sử dụng", "off"),
+            _ => ("Đã hủy", "off")
+        };
+        <div class="ticket ticket-@t.Status.ToString().ToLower()">
+            <div class="ticket-main">
+                <div class="ticket-type">@t.TicketTypeName</div>
+                <div class="ticket-event">@Model.EventTitle</div>
+                <div class="ticket-meta">🕒 @Model.EventStart.ToString("HH:mm · dd/MM/yyyy") · 📍 @Model.Location</div>
+                <span class="status status-@cls">@text</span>
+                <div class="ticket-code mt-2">@t.TicketCode</div>
+                @if (t.Status == TicketStatus.Active)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-brand mt-2 px-3"
+                            data-download="@t.TicketCode" data-type="@t.TicketTypeName">⬇ Tải vé (PNG)</button>
+                }
+            </div>
+            <div class="ticket-qr">
+                <img src="/api/tickets/@t.TicketCode/qr" alt="Mã QR vé" loading="lazy" />
+            </div>
+        </div>
+    }
+</div>

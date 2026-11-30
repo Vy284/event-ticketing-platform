@@ -1,0 +1,13 @@
+﻿@using Checkout.Models.Enums
+@model EventStatus
+@{
+    var (text, cls) = Model switch
+    {
+        EventStatus.Draft => ("Bản nháp", "off"),
+        EventStatus.Pending => ("Chờ duyệt", "wait"),
+        EventStatus.Published => ("Đang mở bán", "ok"),
+        EventStatus.Rejected => ("Bị từ chối", "bad"),
+        _ => ("Đã hủy", "off")
+    };
+}
+<span class="status status-@cls">@text</span>
