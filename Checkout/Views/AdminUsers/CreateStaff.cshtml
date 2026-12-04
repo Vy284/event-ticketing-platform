@@ -1,0 +1,38 @@
+﻿@model Checkout.Models.ViewModels.Admin.CreateStaffViewModel
+@{
+    ViewData["Title"] = "Tạo Staff";
+}
+
+<a asp-action="Index" class="text-muted">← Người dùng</a>
+<h2 class="page-title mt-2">Tạo tài khoản Staff</h2>
+
+<form asp-action="CreateStaff" method="post" class="panel" style="max-width:560px">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <div class="mb-3">
+        <label asp-for="FullName" class="form-label"></label>
+        <input asp-for="FullName" class="form-control" />
+        <span asp-validation-for="FullName" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" type="password" class="form-control" />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="OwnerClientId" class="form-label"></label>
+        <select asp-for="OwnerClientId" class="form-select">
+            <option value="0">-- Chọn Client chủ --</option>
+            @foreach (var c in Model.Clients)
+            {
+                <option value="@c.Id">@c.FullName (@c.Email)</option>
+            }
+        </select>
+        <span asp-validation-for="OwnerClientId" class="text-danger small"></span>
+    </div>
+    <button class="btn btn-brand">Tạo Staff</button>
+</form>

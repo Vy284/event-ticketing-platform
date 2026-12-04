@@ -26,33 +26,136 @@
 
 @section Scripts {
     <script>
-        const form = document.getElementById('filter-form');
-        const box = document.getElementById('event-results');
-        let timer;
+        (() => {
+            const form = document.getElementById('filter-form');
+            const box = document.getElementById('event-results');
 
-        async function load(page = 1, push = true) {
-            const params = new URLSearchParams(new FormData(form));
-            params.set('page', page);
-            [...params.keys()].forEach(k => { if (!params.get(k)) params.delete(k); });
+            if (!form || !box) {
+                return;
+            }
 
-            box.classList.add('loading');
-            const res = await fetch('/Events/List?' + params.toString());
-            box.innerHTML = await res.text();
-            box.classList.remove('loading');
+            let timer;
+            let seq = 0;
 
-            if (push) history.pushState(null, '', '/Events?' + params.toString());
-        }
+            function syncFormFromQuery(search) {
+                const params = new URLSearchParams(search);
 
-        form.addEventListener('submit', e => { e.preventDefault(); load(1); });
-        form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => load(1), 350); });
+                for (const el of form.elements) {
+                    if (!el || !el.name) continue;
 
-        box.addEventListener('click', e => {
-            const a = e.target.closest('[data-page]');
-            if (!a) return;
-            e.preventDefault();
-            if (a.closest('.disabled')) return;
-            load(+a.dataset.page);
-            window.scrollTo({ top: box.offsetTop - 100, behavior: 'smooth' });
-        });
+                    const val = params.get(el.name);
+                    if (el.type === 'checkbox' || el.type === 'radio') {
+                        el.checked = val !== null && el.value === val;
+                    } else {
+                        el.value = val ?? '';
+                    }
+                }
+
+                const pageNum = parseInt(params.get('page') || '1', 10);
+                return Number.isNaN(pageNum) || pageNum < 1 ? 1 : pageNum;
+            }
+
+            async function load(page = 1, push = true, customParams = null) {
+                const params = customParams
+                    ? new URLSearchParams(customParams)
+                    : new URLSearchParams(new FormData(form));
+
+                params.set('page', String(Math.max(1, page)));
+
+                for (const key of [...params.keys()]) {
+                    if (!params.get(key)) {
+                        params.delete(key);
+                    }
+                }
+
+                const queryString = params.toString();
+                const targetUrl = queryString ? `/Events?${queryString}` : '/Events';
+                const currentUrl = window.location.pathname + window.location.search;
+
+                const mySeq = ++seq;
+                box.classList.add('loading');
+
+                try {
+                    const res = await fetch('/Events/List' + (queryString ? `?${queryString}` : ''), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+
+                    const html = await res.text();
+                    if (mySeq !== seq) return;
+
+                    box.innerHTML = html;
+
+                    if (push && currentUrl !== targetUrl) {
+                        history.pushState(
+                            { page: Math.max(1, page), search: queryString },
+                            '',
+                            targetUrl
+                        );
+                    }
+                } catch (err) {
+                    if (mySeq === seq) {
+                        console.error('Lỗi tải danh sách sự kiện:', err);
+                        alert('Không tải được danh sách, vui lòng thử lại.');
+                    }
+                } finally {
+                    if (mySeq === seq) {
+                        box.classList.remove('loading');
+                    }
+                }
+            }
+
+            form.addEventListener('submit', e => {
+                e.preventDefault();
+                clearTimeout(timer);
+                load(1, true);
+            });
+
+            form.addEventListener('input', e => {
+                if (e.target && (e.target.tagName === 'SELECT' || e.target.type === 'date')) {
+                    return;
+                }
+                clearTimeout(timer);
+                timer = setTimeout(() => load(1, true), 350);
+            });
+
+            form.addEventListener('change', () => {
+                clearTimeout(timer);
+                load(1, true);
+            });
+
+            box.addEventListener('click', e => {
+                const link = e.target.closest('[data-page]');
+                if (!link) return;
+
+                e.preventDefault();
+                if (link.closest('.disabled')) return;
+
+                const nextPage = parseInt(link.dataset.page || '1', 10) || 1;
+                load(nextPage, true);
+
+                window.scrollTo({
+                    top: Math.max(0, box.offsetTop - 100),
+                    behavior: 'smooth'
+                });
+            });
+
+            window.addEventListener('popstate', () => {
+                clearTimeout(timer);
+                const page = syncFormFromQuery(window.location.search);
+                load(page, false, window.location.search);
+            });
+
+            const initialPage = syncFormFromQuery(window.location.search);
+            const initialSearch = new URLSearchParams(window.location.search).toString();
+            history.replaceState(
+                { page: initialPage, search: initialSearch },
+                '',
+                window.location.href
+            );
+        })();
     </script>
 }

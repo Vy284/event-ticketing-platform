@@ -41,10 +41,19 @@ public class AccountController : Controller
             FullName = m.FullName.Trim(),
             Email = email,
             PasswordHash = PasswordHelper.Hash(m.Password),
-            Role = UserRole.Client            // đăng ký tự do luôn là Client
+            Role = UserRole.Client // đăng ký tự do luôn là Client
         };
+
         _db.Users.Add(user);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            ModelState.AddModelError(nameof(m.Email), "Email này đã được đăng ký.");
+            return View(m);
+        }
 
         await AuthHelper.SignInAsync(HttpContext, user, false);
         TempData["Success"] = "Chào mừng bạn đến với Ticketly!";

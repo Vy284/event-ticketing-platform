@@ -1,0 +1,62 @@
+﻿@model Checkout.Models.ViewModels.MyEvents.AssignStaffViewModel
+@{
+    ViewData["Title"] = "Phân công Staff";
+}
+
+<a asp-controller="MyEvents" asp-action="Index" class="text-muted">← Sự kiện của tôi</a>
+<h2 class="page-title mt-2">Phân công Staff</h2>
+<p class="text-muted">@Model.Title</p>
+
+@if (!Model.HasAnyStaff)
+{
+    <div class="alert alert-info">
+        Bạn chưa có tài khoản Staff nào. Nhờ Admin tạo tài khoản Staff và chọn bạn làm Client chủ.
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="panel">
+            <h5 class="mb-3">Đã được gán (@Model.Assigned.Count)</h5>
+            @if (!Model.Assigned.Any())
+            {
+                <p class="text-muted mb-0">Chưa gán Staff nào.</p>
+            }
+            @foreach (var s in Model.Assigned)
+            {
+                <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+                    <div>
+                        <strong>@s.FullName</strong>
+                        <div class="small text-muted">@s.Email</div>
+                    </div>
+                    <form asp-action="Remove" asp-route-id="@Model.EventId" method="post">
+                        <input type="hidden" name="staffId" value="@s.Id" />
+                        <button class="btn btn-sm btn-outline-danger">Gỡ</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="panel">
+            <h5 class="mb-3">Thêm Staff</h5>
+            @if (!Model.Available.Any())
+            {
+                <p class="text-muted mb-0">Không còn Staff nào để thêm.</p>
+            }
+            else
+            {
+                <form asp-action="Add" asp-route-id="@Model.EventId" method="post" class="d-flex gap-2">
+                    <select name="staffId" class="form-select" required>
+                        @foreach (var s in Model.Available)
+                        {
+                            <option value="@s.Id">@s.FullName (@s.Email)</option>
+                        }
+                    </select>
+                    <button class="btn btn-brand">Gán</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

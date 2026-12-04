@@ -1,6 +1,8 @@
 ﻿@using Checkout.Models.Enums
 @model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
-@{ ViewData["Title"] = "Đơn " + Model.OrderCode; }
+@{
+    ViewData["Title"] = "Đơn " + Model.OrderCode;
+}
 
 <a asp-action="Orders" class="text-muted">← Quay lại Vé của tôi</a>
 
@@ -16,13 +18,19 @@
 
     <table class="table align-middle mt-3 mb-2">
         <tbody>
-        @foreach (var i in Model.Items)
-        {
-            <tr><td>@i.TicketTypeName × @i.Quantity</td><td class="text-end">@((i.UnitPrice * i.Quantity).ToString("N0")) đ</td></tr>
-        }
+            @foreach (var i in Model.Items)
+            {
+                <tr>
+                    <td>@i.TicketTypeName × @i.Quantity</td>
+                    <td class="text-end">@((i.UnitPrice * i.Quantity).ToString("N0")) đ</td>
+                </tr>
+            }
         </tbody>
     </table>
-    <div class="total-row mb-0"><span>Tổng</span><strong>@(Model.TotalAmount == 0 ? "Miễn phí" : Model.TotalAmount.ToString("N0") + " đ")</strong></div>
+    <div class="total-row mb-0">
+        <span>Tổng</span>
+        <strong>@(Model.TotalAmount == 0 ? "Miễn phí" : Model.TotalAmount.ToString("N0") + " đ")</strong>
+    </div>
 
     @if (Model.Status == OrderStatus.PendingPayment)
     {
@@ -51,4 +59,6 @@
     </div>
 }
 
-@section Scripts { <script src="~/js/tickets.js" asp-append-version="true"></script> }
+@section Scripts {
+    <script src="~/js/tickets.js" asp-append-version="true"></script>
+}

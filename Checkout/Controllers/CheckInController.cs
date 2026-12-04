@@ -21,7 +21,14 @@ public class CheckInController : Controller
             .Where(e => e.Status == EventStatus.Published && e.EndTime > now
                         && e.StaffAssignments.Any(s => s.StaffId == uid))
             .OrderBy(e => e.StartTime)
-            .Select(e => new AssignedEventRow { Title = e.Title, Location = e.Location, StartTime = e.StartTime, EndTime = e.EndTime })
+            .Select(e => new AssignedEventRow
+            {
+                Id = e.Id,
+                Title = e.Title,
+                Location = e.Location,
+                StartTime = e.StartTime,
+                EndTime = e.EndTime
+            })
             .ToListAsync();
         return View(events);
     }
@@ -29,6 +36,7 @@ public class CheckInController : Controller
 
 public class AssignedEventRow
 {
+    public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;
     public DateTime StartTime { get; set; }

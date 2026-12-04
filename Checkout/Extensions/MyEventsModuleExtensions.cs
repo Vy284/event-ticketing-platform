@@ -9,6 +9,7 @@ public static class MyEventsModuleExtensions
         services.AddScoped<IEventOwnershipService, EventOwnershipService>();
         services.AddScoped<IMyEventService, MyEventService>();
         services.AddScoped<ICheckInService, CheckInService>();
+        services.AddScoped<IEventStaffService, EventStaffService>();
         return services;
     }
 }

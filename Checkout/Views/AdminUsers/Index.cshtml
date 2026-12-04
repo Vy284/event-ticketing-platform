@@ -1,59 +1,106 @@
-﻿@using Checkout.Models.Enums
-@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.Admin.UserRowViewModel>
+﻿@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.Admin.UserRowViewModel>
+@using Checkout.Models.Enums
 @{
-    ViewData["Title"] = "Người dùng";
-    var q = (string?)ViewBag.Q;
-    var role = (UserRole?)ViewBag.Role;
-    var me = (int?)ViewBag.Me;
+    ViewData["Title"] = "Quản lý người dùng";
+    string? q = ViewBag.Q;
+    UserRole? role = ViewBag.Role;
+    int? me = ViewBag.Me;
 }
 
-<h2 class="page-title">Quản lý người dùng</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="page-title mb-0">Quản lý người dùng</h2>
+    <a class="btn btn-brand" asp-action="CreateStaff">＋ Tạo tài khoản Staff</a>
+</div>
 
-<form method="get" class="d-flex flex-wrap gap-2 mb-3">
-    <input name="q" value="@q" class="form-control" style="max-width:280px" placeholder="Tìm theo tên hoặc email" />
-    <select name="role" class="form-select" style="max-width:180px">
-        <option value="">Tất cả vai trò</option>
-        @foreach (var r in Enum.GetValues<UserRole>())
-        {
-            <option value="@r" selected="@(role == r)">@r</option>
-        }
-    </select>
-    <button class="btn btn-brand">Lọc</button>
+<form class="row g-2 mb-3" method="get" asp-action="Index">
+    <div class="col-md-5">
+        <input class="form-control" name="q" value="@q" placeholder="Tìm theo tên hoặc email..." />
+    </div>
+    <div class="col-md-4">
+        <select class="form-select" name="role">
+            <option value="">Tất cả vai trò</option>
+            @foreach (UserRole r in Enum.GetValues(typeof(UserRole)))
+            {
+                <option value="@r" selected="@(role == r)">@r</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+        <button class="btn btn-brand" type="submit">Lọc</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Đặt lại</a>
+    </div>
 </form>
 
-<div class="panel p-0 table-responsive">
-    <table class="table align-middle mb-0">
-        <thead><tr><th>#</th><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tạo</th><th></th></tr></thead>
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Họ tên</th>
+                <th>Email</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var u in Model.Items)
+            @if (Model.Items.Count == 0)
             {
                 <tr>
-                    <td>@u.Id</td>
-                    <td>@u.FullName</td>
-                    <td>@u.Email</td>
-                    <td>@u.Role</td>
-                    <td>@if (u.IsActive) {
-                        <span class="status status-ok">Hoạt động</span>
-                    } else
-                    {
-
-                        <span class="status status-bad">Đã khóa</span>
-                    }
-                </td>
-                <td>@u.CreatedAt.ToString("dd/MM/yyyy")</td>
-                <td class="text-end">
-                    @if (u.Role != UserRole.Admin && u.Id != me)
-                    {
-                        <form asp-action="SetActive" method="post" class="d-inline">
-                            <input type="hidden" name="id" value="@u.Id" />
-                            <input type="hidden" name="active" value="@((!u.IsActive).ToString().ToLower())" />
-                            <button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-brand")">@(u.IsActive ? "Khóa" : "Mở khóa")</button>
-                        </form>
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                    <td colspan="7" class="text-center text-muted py-4">Không tìm thấy người dùng nào.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var u in Model.Items)
+                {
+                    <tr>
+                        <td>@u.Id</td>
+                        <td>@u.FullName</td>
+                        <td>@u.Email</td>
+                        <td><span class="badge bg-secondary">@u.Role</span></td>
+                        <td>
+                            @if (u.IsActive)
+                            {
+                                <span class="badge bg-success">Hoạt động</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Đã khóa</span>
+                            }
+                        </td>
+                        <td>@u.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="text-end">
+                            @if (me != u.Id && u.Role != UserRole.Admin)
+                            {
+                                <form class="d-inline" method="post" asp-action="SetActive">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@u.Id" />
+                                    <input type="hidden" name="active" value="@(u.IsActive ? "false" : "true")" />
+                                    <button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")" type="submit">
+                                        @(u.IsActive ? "Khóa" : "Mở khóa")
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
 </div>
-@await Html.PartialAsync("_Pagination", Model)
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang người dùng">
+        <ul class="pagination justify-content-center">
+            @for (int p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-q="@q" asp-route-role="@role" asp-route-page="@p">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Checkout.Data;
 using Checkout.Extensions;
+using Checkout.Middleware;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -78,9 +79,11 @@ using (var scope = app.Services.CreateScope())
     SeedData.Initialize(db);
 }
 
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 

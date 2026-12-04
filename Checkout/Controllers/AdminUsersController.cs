@@ -1,5 +1,6 @@
 ﻿using Checkout.Data;
 using Checkout.Models.Common;
+using Checkout.Models.Entities;
 using Checkout.Models.Enums;
 using Checkout.Models.ViewModels.Admin;
 using Checkout.Services;
@@ -68,5 +69,47 @@ public class AdminUsersController : Controller
         await _db.SaveChangesAsync();   // người bị khóa sẽ bị đăng xuất ở request kế tiếp
         TempData["Success"] = active ? $"Đã mở khóa {target.Email}." : $"Đã khóa {target.Email}.";
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> CreateStaff() =>
+        View(await FillClientsAsync(new CreateStaffViewModel()));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateStaff(CreateStaffViewModel m)
+    {
+        var owner = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == m.OwnerClientId && u.Role == UserRole.Client && u.IsActive);
+        if (owner == null)
+            ModelState.AddModelError(nameof(m.OwnerClientId), "Vui lòng chọn Client chủ hợp lệ.");
+
+        var email = (m.Email ?? "").Trim().ToLowerInvariant();
+        if (email.Length > 0 && await _db.Users.AnyAsync(u => u.Email == email))
+            ModelState.AddModelError(nameof(m.Email), "Email này đã được sử dụng.");
+
+        if (!ModelState.IsValid) return View(await FillClientsAsync(m));
+
+        _db.Users.Add(new User
+        {
+            FullName = m.FullName.Trim(),
+            Email = email,
+            PasswordHash = PasswordHelper.Hash(m.Password),
+            Role = UserRole.Staff,
+            OwnerClientId = m.OwnerClientId
+        });
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = $"Đã tạo Staff {email} cho Client {owner!.FullName}.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<CreateStaffViewModel> FillClientsAsync(CreateStaffViewModel m)
+    {
+        m.Clients = await _db.Users.AsNoTracking()
+            .Where(u => u.Role == UserRole.Client && u.IsActive)
+            .OrderBy(u => u.FullName)
+            .Select(u => new UserRowViewModel { Id = u.Id, FullName = u.FullName, Email = u.Email })
+            .ToListAsync();
+        return m;
     }
 }

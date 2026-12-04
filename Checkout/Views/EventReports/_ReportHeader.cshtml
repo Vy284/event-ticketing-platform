@@ -1,0 +1,10 @@
+﻿@model Checkout.Models.ViewModels.Reports.ReportHeaderViewModel
+
+<a asp-controller="MyEvents" asp-action="Index" class="text-muted">← Sự kiện của tôi</a>
+<h2 class="page-title mt-2 mb-1">@Model.Title</h2>
+<div class="text-muted small mb-3">🕒 @Model.StartTime.ToString("HH:mm dd/MM/yyyy") · <partial name="_EventStatusBadge" model="Model.Status" /></div>
+
+<div class="mb-3">
+    <a class="chip @(Model.ActiveTab == "orders" ? "chip-on" : "")" asp-action="Orders" asp-route-id="@Model.EventId">Đơn hàng</a>
+    <a class="chip @(Model.ActiveTab == "attendees" ? "chip-on" : "")" asp-action="Attendees" asp-route-id="@Model.EventId">Người tham dự</a>
+</div>

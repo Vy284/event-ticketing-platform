@@ -1,0 +1,45 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.ViewModels.Reports.EventOrdersPageViewModel
+@{
+    ViewData["Title"] = "Đơn hàng sự kiện";
+}
+
+<partial name="_ReportHeader" model="Model.Header" />
+
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-lg-3"><div class="panel mb-0"><div class="text-muted small">Đơn đã thanh toán</div><div class="fs-4 fw-bold">@Model.PaidOrders</div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="panel mb-0"><div class="text-muted small">Doanh thu</div><div class="fs-4 fw-bold">@Model.Revenue.ToString("N0") đ</div></div></div>
+</div>
+
+<div class="mb-3">
+    <a class="chip @(Model.StatusFilter == null ? "chip-on" : "")" asp-action="Orders" asp-route-id="@Model.Header.EventId">Tất cả</a>
+    @foreach (var s in Enum.GetValues<OrderStatus>())
+    {
+        <a class="chip @(Model.StatusFilter == s ? "chip-on" : "")" asp-action="Orders"
+           asp-route-id="@Model.Header.EventId" asp-route-status="@s">@s</a>
+    }
+</div>
+
+<div class="panel p-0 table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Mã đơn</th><th>Người mua</th><th>Vé</th><th>Tổng tiền</th><th>Trạng thái</th><th>Đặt lúc</th></tr></thead>
+        <tbody>
+            @if (!Model.Result.Items.Any())
+            {
+                <tr><td colspan="6" class="text-center text-muted py-4">Chưa có đơn nào.</td></tr>
+            }
+            @foreach (var o in Model.Result.Items)
+            {
+                <tr>
+                    <td>@o.OrderCode</td>
+                    <td>@o.BuyerName<div class="small text-muted">@o.BuyerEmail</div></td>
+                    <td>@o.TicketCount</td>
+                    <td>@(o.TotalAmount == 0 ? "Miễn phí" : o.TotalAmount.ToString("N0") + " đ")</td>
+                    <td><partial name="_OrderStatusBadge" model="o.Status" /></td>
+                    <td>@o.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@await Html.PartialAsync("_Pagination", Model.Result)

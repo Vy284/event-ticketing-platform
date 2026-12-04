@@ -1,37 +1,69 @@
 ﻿@using System.Security.Claims
+
 @{
     var authed = User.Identity?.IsAuthenticated == true;
     var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
     var name = User.Identity?.Name ?? "";
     var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
     var avatar = User.FindFirstValue("avatar");
-    var initial = name.Length > 0 ? name.Substring(0, 1).ToUpper() : "?";
-    var roleText = role switch { "Admin" => "Quản trị viên", "Staff" => "Nhân viên soát vé", _ => "Thành viên" };
+
+    var initial = name.Length > 0
+        ? name.Substring(0, 1).ToUpper()
+        : "?";
+
+    var roleText = role switch
+    {
+        "Admin" => "Quản trị viên",
+        "Staff" => "Nhân viên soát vé",
+        _ => "Thành viên"
+    };
+
     var ctl = (ViewContext.RouteData.Values["controller"] as string) ?? "";
-    string Act(params string[] c) => c.Any(x => string.Equals(x, ctl, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+    var action = (ViewContext.RouteData.Values["action"] as string) ?? "";
+
+    string Act(params string[] controllers) =>
+        controllers.Any(x => string.Equals(
+            x, ctl, StringComparison.OrdinalIgnoreCase))
+            ? "active"
+            : "";
+
+    var isCreateEvent = ctl == "MyEvents" &&
+        action == "Create";
 }
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
     <title>@ViewData["Title"] - Ticketly</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet" />
+
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
+
 <body>
     @Html.AntiForgeryToken()
+
     <div class="app @(authed ? "has-side" : "")">
 
         @if (authed)
         {
             <aside class="side" id="side">
+
                 <a class="side-brand" href="/">🎟 Ticketly</a>
 
                 <div class="side-user">
-                    <div class="avatar" style="@(string.IsNullOrEmpty(avatar) ? "" : $"background-image:url('{avatar}')")">@(string.IsNullOrEmpty(avatar) ? initial : "")</div>
+                    <div class="avatar"
+                         style="@(string.IsNullOrEmpty(avatar) ? "" : $"background-image:url('{avatar}')")">
+                        @(string.IsNullOrEmpty(avatar) ? initial : "")
+                    </div>
+
                     <div style="min-width:0">
                         <div class="nm">@name</div>
                         <small>@email</small>
@@ -40,92 +72,196 @@
                 </div>
 
                 <nav class="side-nav">
+
+                    @* Khám phá *@
                     @if (role != "Staff")
                     {
                         <div class="side-label">Khám phá</div>
-                        <a class="@Act("Home")" href="/">🏠 Trang chủ</a>
-                        <a class="@Act("Events")" href="/Events">🔎 Khám phá sự kiện</a>
+
+                        <a class="@Act("Home")" href="/">
+                            🏠 Trang chủ
+                        </a>
+
+                        <a class="@Act("Events")" href="/Events">
+                            🔎 Khám phá sự kiện
+                        </a>
                     }
+
+                    @* Client *@
                     @if (role == "Client")
                     {
-                        <div class="side-label">Của tôi</div>
-                        <a class="@Act("MyTickets", "Checkout")" href="/MyTickets/Orders">🎫 Vé của tôi</a>
-                        <a class="@Act("MyEvents", "EventReports")" href="/MyEvents">📅 Sự kiện của tôi</a>
-                        <a class="@Act("Favorites")" href="/Favorites">❤️ Yêu thích</a>
+                        <div class="side-label">Người tham dự</div>
+
+                        <a class="@Act("MyTickets", "Checkout")"
+                           href="/MyTickets/Orders">
+                            🎫 Vé của tôi
+                        </a>
+
+                        <a class="@Act("Favorites")"
+                           href="/Favorites">
+                            ❤️ Yêu thích
+                        </a>
+
+                        <div class="side-label">Người tổ chức</div>
+
+                        <a class="@Act("MyEvents", "EventReports", "EventStaff")"
+                           href="/MyEvents">
+                            📅 Sự kiện tôi tổ chức
+                        </a>
+
+                        <a class="@(isCreateEvent ? "active" : "")"
+                           href="/MyEvents/Create">
+                            ➕ Tạo sự kiện
+                        </a>
                     }
+
+                    @* Admin *@
                     @if (role == "Admin")
                     {
                         <div class="side-label">Quản trị</div>
-                        <a class="@Act("AdminEvents")" href="/AdminEvents/Pending">✅ Duyệt sự kiện</a>
-                        <a class="@Act("AdminUsers")" href="/AdminUsers">👥 Người dùng</a>
-                        <a class="@Act("AdminCategories")" href="/AdminCategories">🏷️ Danh mục</a>
+
+                        <a class="@Act("AdminEvents")"
+                           href="/AdminEvents/Pending">
+                            ✅ Duyệt sự kiện
+                        </a>
+
+                        <a class="@Act("AdminUsers")"
+                           href="/AdminUsers">
+                            👥 Người dùng
+                        </a>
+
+                        <a class="@Act("AdminCategories")"
+                           href="/AdminCategories">
+                            🏷️ Danh mục
+                        </a>
                     }
+
+                    @* Staff *@
                     @if (role == "Staff")
                     {
                         <div class="side-label">Công việc</div>
-                        <a class="@Act("CheckIn")" href="/CheckIn">📷 Soát vé</a>
+
+                        <a class="@Act("CheckIn")"
+                           href="/CheckIn">
+                            📷 Soát vé
+                        </a>
                     }
+
+                    @* Tài khoản *@
                     <div class="side-label">Tài khoản</div>
-                    <a class="@Act("Profile")" href="/Profile">👤 Hồ sơ cá nhân</a>
+
+                    <a class="@Act("Profile")" href="/Profile">
+                        👤 Hồ sơ cá nhân
+                    </a>
+
                 </nav>
 
-                <form class="side-foot" asp-controller="Account" asp-action="Logout" method="post">
-                    <button type="submit" class="side-logout">⎋ Đăng xuất</button>
+                <form class="side-foot"
+                      asp-controller="Account"
+                      asp-action="Logout"
+                      method="post">
+
+                    <button type="submit" class="side-logout">
+                        ⎋ Đăng xuất
+                    </button>
+
                 </form>
+
             </aside>
         }
 
         <div class="main-col">
+
             <header class="topbar2">
+
                 @if (authed)
                 {
-                    <button class="side-toggle" type="button" aria-label="Menu"
+                    <button class="side-toggle"
+                            type="button"
+                            aria-label="Menu"
                             onclick="document.getElementById('side').classList.toggle('open')">
                         ☰
                     </button>
                 }
                 else
                 {
-                    <a class="top-brand" href="/">🎟 Ticketly</a>
+                    <a class="top-brand" href="/">
+                        🎟 Ticketly
+                    </a>
                 }
 
                 <form class="top-search" action="/Events" method="get">
-                    <input name="Keyword" placeholder="Tìm sự kiện, địa điểm..." />
+                    <input name="Keyword"
+                           placeholder="Tìm sự kiện, địa điểm..." />
                 </form>
 
                 <div class="top-actions">
+
                     @if (!authed)
                     {
-                        <a class="btn btn-sm btn-outline-brand px-3" href="/Events">Khám phá</a>
-                        <a class="btn btn-sm btn-outline-brand px-3" href="/Account/Login">Đăng nhập</a>
-                        <a class="btn btn-sm btn-brand" href="/Account/Register">Đăng ký</a>
+                        <a class="btn btn-sm btn-outline-brand px-3"
+                           href="/Events">
+                            Khám phá
+                        </a>
+
+                        <a class="btn btn-sm btn-outline-brand px-3"
+                           href="/Account/Login">
+                            Đăng nhập
+                        </a>
+
+                        <a class="btn btn-sm btn-brand"
+                           href="/Account/Register">
+                            Đăng ký
+                        </a>
                     }
                     else if (role == "Client")
                     {
-                        <a class="btn btn-sm btn-brand" href="/MyEvents/Create">＋ Tạo sự kiện</a>
+                        <a class="btn btn-sm btn-brand"
+                           href="/MyEvents/Create">
+                            ＋ Tạo sự kiện
+                        </a>
                     }
+
                 </div>
+
             </header>
 
             <main class="content">
+
                 @foreach (var key in new[] { "Success", "Info", "Error" })
                 {
                     if (TempData[key] is string msg)
                     {
-                        <div class="alert alert-@(key == "Error" ? "danger" : key == "Info" ? "info" : "success")">@msg</div>
+                        <div class="alert alert-@(key == "Error" ? "danger" : key == "Info" ? "info" : "success")">
+                            @msg
+                        </div>
                     }
                 }
+
                 @RenderBody()
+
             </main>
 
-            <footer class="footer">© @DateTime.Now.Year Ticketly · Đồ án Lập trình web nâng cao</footer>
+            <footer class="footer">
+                © @DateTime.Now.Year Ticketly · Đồ án Lập trình web nâng cao
+            </footer>
+
         </div>
     </div>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script>window.TICKETLY = { auth: @(authed ? "true" : "false"), role: "@role" };</script>
+
+    <script>
+            window.TICKETLY = {
+                auth: @(authed ? "true" : "false"),
+                role: "@role"
+            };
+    </script>
+
     <script src="~/js/site.js" asp-append-version="true"></script>
+
     @await RenderSectionAsync("Scripts", required: false)
+
 </body>
 </html>

@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using Checkout.Models.Enums;
 using Checkout.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,8 @@ public class MyTicketsController : Controller
 
     public MyTicketsController(IOrderService orders, IQrService qr)
     {
-        _orders = orders; _qr = qr;
+        _orders = orders;
+        _qr = qr;
     }
 
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -35,10 +37,14 @@ public class MyTicketsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    // Tải ảnh QR thô của một vé (bản đẹp có thông tin vé tải bằng nút trên trang)
+    // Tải ảnh QR của một vé thuộc quyền sở hữu của người dùng
     public async Task<IActionResult> Download(string ticketCode)
     {
-        if (!await _orders.OwnsTicketAsync(ticketCode, UserId)) return Forbid();
-        return File(_qr.GeneratePng(ticketCode), "image/png", $"ve-{ticketCode[..8]}.png");
+        if (string.IsNullOrWhiteSpace(ticketCode)) return NotFound();
+        var code = ticketCode.Trim();
+        if (!await _orders.OwnsTicketAsync(code, UserId)) return Forbid();
+
+        var prefix = code[..Math.Min(8, code.Length)];
+        return File(_qr.GeneratePng(code), "image/png", $"ve-{prefix}.png");
     }
 }
