@@ -18,7 +18,7 @@
 ### Bước 1. Clone repository
 
 ```bash
-git clone https://github.com/stkm106/event-ticketing-platform_schoolwork.git
+git clone https://github.com/Vy284/event-ticketing-platform.git
 ```
 
 ### Bước 2. Mở project
