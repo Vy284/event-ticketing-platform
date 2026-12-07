@@ -1,0 +1,64 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.ViewModels.Admin.EditUserViewModel
+@{
+    ViewData["Title"] = "Sửa tài khoản";
+}
+
+<h2 class="page-title">Sửa tài khoản</h2>
+
+<form asp-controller="AdminUserManage" asp-action="Edit" asp-route-id="@Model.Id" method="post" class="panel" style="max-width:640px">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="FullName" class="form-label"></label>
+        <input asp-for="FullName" class="form-control" />
+        <span asp-validation-for="FullName" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" />
+        <span asp-validation-for="Email" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Role" class="form-label"></label>
+        <select asp-for="Role" class="form-select" id="roleSelect">
+            <option value="@UserRole.Client" selected="@(Model.Role == UserRole.Client)">Client (mua vé và tổ chức sự kiện)</option>
+            <option value="@UserRole.Staff" selected="@(Model.Role == UserRole.Staff)">Staff (nhân viên soát vé)</option>
+        </select>
+        <span asp-validation-for="Role" class="text-danger small"></span>
+    </div>
+
+    <div class="mb-3" id="ownerBox">
+        <label asp-for="OwnerClientId" class="form-label"></label>
+        <select asp-for="OwnerClientId" asp-items="Model.Clients" class="form-select">
+            <option value="">-- Chọn Client --</option>
+        </select>
+        <span asp-validation-for="OwnerClientId" class="text-danger small"></span>
+        <div class="form-text">Staff chỉ soát vé các sự kiện của Client này.</div>
+    </div>
+
+    <div class="form-check mb-4">
+        <input asp-for="IsActive" class="form-check-input" />
+        <label asp-for="IsActive" class="form-check-label"></label>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-brand px-4">Lưu thay đổi</button>
+        <a class="btn btn-outline-secondary" asp-controller="AdminUsers" asp-action="Index">Hủy</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const role = document.getElementById('roleSelect');
+            const box = document.getElementById('ownerBox');
+            function sync() { box.style.display = role.value === 'Staff' ? '' : 'none'; }
+            role.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+}

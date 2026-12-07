@@ -1,0 +1,129 @@
+﻿@using Checkout.Models.Enums
+@model Checkout.Models.ViewModels.Reports.OrganizerDashboardViewModel
+@{
+    ViewData["Title"] = "Thống kê sự kiện";
+}
+
+<style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .kpi { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; box-shadow: var(--shadow-sm); min-width: 0; }
+    .kpi small { color: var(--muted); display: block; }
+    .kpi b { display: block; font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; overflow-wrap: anywhere; }
+    .kpi span { color: var(--muted); font-size: .85rem; }
+    .chart-box { position: relative; height: 260px; }
+    .mini-bar { height: 6px; border-radius: 6px; background: #ece9fb; overflow: hidden; min-width: 90px; }
+    .mini-bar > i { display: block; height: 100%; background: var(--brand); }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="page-title mb-0">Thống kê sự kiện của tôi</h2>
+    <a class="btn btn-brand" href="/Dashboard/Export/Sales">⬇ Xuất doanh thu (Excel)</a>
+</div>
+
+<div class="kpi-grid mb-4">
+    <div class="kpi"><small>Tổng doanh thu</small><b>@Model.TotalRevenue.ToString("N0") đ</b><span>@Model.PaidOrders đơn đã thanh toán</span></div>
+    <div class="kpi"><small>Vé đã bán</small><b>@Model.TicketsSold</b><span>trên @Model.EventCount sự kiện</span></div>
+    <div class="kpi"><small>Đã vào cổng</small><b>@Model.TicketsCheckedIn</b><span>tỉ lệ @Model.CheckInRate.ToString("0.#")%</span></div>
+    <div class="kpi"><small>Người mua</small><b>@Model.Buyers</b><span>@Model.ReturningBuyers quay lại mua lần nữa</span></div>
+    <div class="kpi"><small>Lượt yêu thích</small><b>@Model.Likes</b><span>@Model.Followers người theo dõi</span></div>
+</div>
+
+@if (Model.EventCount == 0)
+{
+    <div class="empty p-4 text-center">
+        Bạn chưa có sự kiện nào.
+        <div class="mt-2"><a class="btn btn-brand" href="/MyEvents/Create">Tạo sự kiện đầu tiên</a></div>
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6"><div class="panel"><h6 class="fw-bold">Doanh thu 14 ngày gần nhất (đ)</h6><div class="chart-box"><canvas id="chRevenue"></canvas></div></div></div>
+        <div class="col-lg-6"><div class="panel"><h6 class="fw-bold">Vé bán ra 14 ngày gần nhất</h6><div class="chart-box"><canvas id="chTickets"></canvas></div></div></div>
+        <div class="col-lg-6"><div class="panel"><h6 class="fw-bold">Vé bán theo loại</h6><div class="chart-box"><canvas id="chTypes"></canvas></div></div></div>
+        <div class="col-lg-6"><div class="panel"><h6 class="fw-bold">Vé bán và đã vào cổng theo sự kiện</h6><div class="chart-box"><canvas id="chCheckin"></canvas></div></div></div>
+    </div>
+
+    <div class="panel p-0 table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr><th>Sự kiện</th><th>Trạng thái</th><th>Bắt đầu</th><th>Vé bán / tổng</th><th>Đã vào</th><th class="text-end">Doanh thu</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.PerEvent)
+                {
+                    var pct = r.Capacity == 0 ? 0 : Math.Min(100, (int)Math.Round(r.Sold * 100.0 / r.Capacity));
+                    <tr>
+                        <td class="fw-semibold">@r.Title</td>
+                        <td><partial name="_EventStatusBadge" model="r.Status" /></td>
+                        <td>@r.Start.ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>
+                            @r.Sold / @r.Capacity
+                            <div class="mini-bar mt-1"><i style="width:@pct%"></i></div>
+                        </td>
+                        <td>@r.CheckedIn</td>
+                        <td class="text-end">@r.Revenue.ToString("N0") đ</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-brand" href="/Dashboard/Export/Attendees/@r.Id">⬇ Người tham dự</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        (() => {
+            if (typeof Chart === 'undefined') return;   // không có mạng: vẫn còn số liệu và bảng
+
+            const dayLabels = @Json.Serialize(Model.DayLabels);
+            const dayRevenue = @Json.Serialize(Model.DayRevenue);
+            const dayTickets = @Json.Serialize(Model.DayTickets);
+            const typeLabels = @Json.Serialize(Model.ByType.Select(x => x.Name));
+            const typeCounts = @Json.Serialize(Model.ByType.Select(x => x.Count));
+            const evLabels = @Json.Serialize(Model.PerEvent.Take(8).Select(x => x.Title));
+            const evSold = @Json.Serialize(Model.PerEvent.Take(8).Select(x => x.Sold));
+            const evIn = @Json.Serialize(Model.PerEvent.Take(8).Select(x => x.CheckedIn));
+
+            const violet = '#6c47ff', coral = '#ff5d8f';
+            const palette = ['#6c47ff', '#ff5d8f', '#f5a524', '#14b8a6', '#64748b', '#8a5cff', '#0ea5e9', '#a3a3a3'];
+            const base = { responsive: true, maintainAspectRatio: false };
+            const yInt = { beginAtZero: true, ticks: { precision: 0 } };
+
+            const short = s => s.length > 22 ? s.slice(0, 21) + '…' : s;
+
+            new Chart(document.getElementById('chRevenue'), {
+                type: 'bar',
+                data: { labels: dayLabels, datasets: [{ data: dayRevenue, backgroundColor: violet, borderRadius: 6 }] },
+                options: { ...base, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            new Chart(document.getElementById('chTickets'), {
+                type: 'line',
+                data: { labels: dayLabels, datasets: [{ data: dayTickets, borderColor: coral, backgroundColor: 'rgba(255,93,143,.15)', fill: true, tension: .3, pointRadius: 3 }] },
+                options: { ...base, plugins: { legend: { display: false } }, scales: { y: yInt } }
+            });
+
+            new Chart(document.getElementById('chTypes'), {
+                type: 'doughnut',
+                data: { labels: typeLabels, datasets: [{ data: typeCounts, backgroundColor: palette }] },
+                options: { ...base, plugins: { legend: { position: 'bottom' } } }
+            });
+
+            new Chart(document.getElementById('chCheckin'), {
+                type: 'bar',
+                data: {
+                    labels: evLabels.map(short),
+                    datasets: [
+                        { label: 'Vé bán', data: evSold, backgroundColor: violet, borderRadius: 6 },
+                        { label: 'Đã vào cổng', data: evIn, backgroundColor: coral, borderRadius: 6 }
+                    ]
+                },
+                options: { ...base, plugins: { legend: { position: 'bottom' } }, scales: { y: yInt } }
+            });
+        })();
+    </script>
+}

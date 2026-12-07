@@ -1,5 +1,4 @@
-﻿
-@using System.Security.Claims
+﻿@using System.Security.Claims
 @{
     var authed = User.Identity?.IsAuthenticated == true;
     var role = User.FindFirstValue(ClaimTypes.Role) ?? "";
@@ -58,12 +57,13 @@
                         <div class="side-label">Người tổ chức</div>
                         <a class="@Act("MyEvents", "EventReports", "EventStaff")" href="/MyEvents">📅 Sự kiện tôi tổ chức</a>
                         <a href="/MyEvents/Create">➕ Tạo sự kiện</a>
+                        <a class="@Act("OrganizerDashboard")" href="/Dashboard">📊 Thống kê</a>
                     }
                     @if (role == "Admin")
                     {
                         <div class="side-label">Quản trị</div>
                         <a class="@Act("AdminEvents")" href="/AdminEvents/Pending">✅ Duyệt sự kiện</a>
-                        <a class="@Act("AdminUsers")" href="/AdminUsers">👥 Người dùng</a>
+                        <a class="@Act("AdminUsers", "AdminUserManage")" href="/AdminUsers">👥 Người dùng</a>
                         <a class="@Act("AdminCategories")" href="/AdminCategories">🏷️ Danh mục</a>
                     }
                     @if (role == "Staff")
