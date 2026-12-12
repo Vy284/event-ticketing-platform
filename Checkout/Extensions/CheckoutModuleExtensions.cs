@@ -12,8 +12,7 @@ public static class CheckoutModuleExtensions
         services.AddScoped<IEventService, EventService>();
         services.AddHostedService<ReservationExpiryService>();
 
-        // ===== XÓA 3 DÒNG NÀY KHI MERGE (M1, M3 đăng ký bản thật) =====
-        services.AddScoped<IQrService, FakeQrService>();
+        // ===== XÓA 2 DÒNG NÀY KHI MERGE (M1 đăng ký bản thật) =====
         services.AddScoped<IEmailService, FakeEmailService>();
         services.AddScoped<IWaitingListService, FakeWaitingListService>();
 

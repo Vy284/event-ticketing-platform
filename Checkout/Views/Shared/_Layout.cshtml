@@ -19,25 +19,12 @@
     };
 
     var ctl = (ViewContext.RouteData.Values["controller"] as string) ?? "";
-    var action = (ViewContext.RouteData.Values["action"] as string) ?? "";
-    var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
-
-    // Menu công khai: chỉ sáng khi KHÔNG ở trong khu Admin
-    string Act(params string[] controllers) =>
-        area == "" && controllers.Any(x => string.Equals(
-            x, ctl, StringComparison.OrdinalIgnoreCase))
-            ? "active"
-            : "";
-
-    // Menu Admin: chỉ sáng khi đang ở khu Admin và đúng controller
-    string ActAdmin(string controller) =>
-        area == "Admin" && string.Equals(
-            controller, ctl, StringComparison.OrdinalIgnoreCase)
-            ? "active"
-            : "";
-
-    var isCreateEvent = ctl == "MyEvents" &&
-        action == "Create";
+    var act = (ViewContext.RouteData.Values["action"] as string) ?? "";
+    string Act(params string[] c) => c.Any(x => string.Equals(x, ctl, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+    var isStaffPage = string.Equals(ctl, "MyEvents", StringComparison.OrdinalIgnoreCase)
+                      && string.Equals(act, "Staff", StringComparison.OrdinalIgnoreCase);
+    var isMyEventsActive = (string.Equals(ctl, "MyEvents", StringComparison.OrdinalIgnoreCase) && !isStaffPage)
+                           || string.Equals(ctl, "EventReports", StringComparison.OrdinalIgnoreCase);
 }
 
 <!DOCTYPE html>
@@ -99,29 +86,11 @@
                     @* Client *@
                     @if (role == "Client")
                     {
-                        <div class="side-label">Người tham dự</div>
-
-                        <a class="@Act("MyTickets", "Checkout")"
-                           href="/MyTickets/Orders">
-                            🎫 Vé của tôi
-                        </a>
-
-                        <a class="@Act("Favorites")"
-                           href="/Favorites">
-                            ❤️ Yêu thích
-                        </a>
-
-                        <div class="side-label">Người tổ chức</div>
-
-                        <a class="@Act("MyEvents", "EventReports", "EventStaff")"
-                           href="/MyEvents">
-                            📅 Sự kiện tôi tổ chức
-                        </a>
-
-                        <a class="@(isCreateEvent ? "active" : "")"
-                           href="/MyEvents/Create">
-                            ➕ Tạo sự kiện
-                        </a>
+                        <div class="side-label">Của tôi</div>
+                        <a class="@Act("MyTickets", "Checkout")" href="/MyTickets/Orders">🎫 Vé của tôi</a>
+                        <a class="@(isMyEventsActive ? "active" : "")" href="/MyEvents">📅 Sự kiện</a>
+                        <a class="@(isStaffPage ? "active" : "")" href="/MyEvents/Staff">👥 Quản lý Staff</a>
+                        <a class="@Act("Favorites")" href="/Favorites">❤️ Yêu thích</a>
                     }
 
                     @* Admin *@

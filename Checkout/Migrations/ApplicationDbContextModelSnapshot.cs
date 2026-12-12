@@ -47,7 +47,7 @@ namespace Checkout.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Categories");
+                    b.ToTable("Categories", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.Event", b =>
@@ -107,7 +107,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("Status", "StartTime");
 
-                    b.ToTable("Events");
+                    b.ToTable("Events", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.EventComment", b =>
@@ -140,7 +140,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("EventComments");
+                    b.ToTable("EventComments", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.EventLike", b =>
@@ -158,7 +158,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("EventId");
 
-                    b.ToTable("EventLikes");
+                    b.ToTable("EventLikes", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.EventStaff", b =>
@@ -176,7 +176,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("StaffId");
 
-                    b.ToTable("EventStaff");
+                    b.ToTable("EventStaff", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.Order", b =>
@@ -237,7 +237,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("Status", "ExpiresAt");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.OrderItem", b =>
@@ -267,7 +267,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("OrderItems");
+                    b.ToTable("OrderItems", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.OrganizerFollow", b =>
@@ -285,7 +285,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("OrganizerId");
 
-                    b.ToTable("OrganizerFollows", t =>
+                    b.ToTable("OrganizerFollows", null, t =>
                         {
                             t.HasCheckConstraint("CK_OrganizerFollows_NotSelf", "[FollowerId] <> [OrganizerId]");
                         });
@@ -329,7 +329,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("Tickets");
+                    b.ToTable("Tickets", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.TicketType", b =>
@@ -367,7 +367,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("EventId");
 
-                    b.ToTable("TicketTypes", t =>
+                    b.ToTable("TicketTypes", null, t =>
                         {
                             t.HasCheckConstraint("CK_TicketTypes_Stock", "[AvailableQuantity] >= 0 AND [AvailableQuantity] <= [TotalQuantity]");
                         });
@@ -421,7 +421,7 @@ namespace Checkout.Migrations
 
                     b.HasIndex("OwnerClientId");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.WaitingList", b =>
@@ -456,7 +456,7 @@ namespace Checkout.Migrations
                     b.HasIndex("TicketTypeId", "UserId")
                         .IsUnique();
 
-                    b.ToTable("WaitingLists");
+                    b.ToTable("WaitingLists", (string)null);
                 });
 
             modelBuilder.Entity("Checkout.Models.Entities.Event", b =>

@@ -1,0 +1,208 @@
+﻿@model Checkout.Models.ViewModels.Reports.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard - " + Model.Event.EventTitle;
+    var s = Model.Stats;
+}
+
+<partial name="_ReportNav" model="Model.Event" />
+
+<!-- 4 Thẻ KPI chính -->
+<div class="row g-3 mb-3">
+    <div class="col-sm-6 col-xl-3">
+        <div class="panel mb-0 h-100">
+            <div class="text-muted small fw-semibold">TỔNG DOANH THU</div>
+            <div class="fs-3 fw-bold mt-1" style="color: var(--brand2);">
+                @s.TotalRevenue.ToString("N0") đ
+            </div>
+            <div class="small text-muted mt-1">@s.TotalOrdersPaid đơn đã thanh toán</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="panel mb-0 h-100">
+            <div class="text-muted small fw-semibold">VÉ ĐÃ BÁN</div>
+            <div class="fs-3 fw-bold mt-1" style="color: var(--brand);">
+                @s.TotalTicketsSold <span class="fs-6 text-muted fw-normal">/ @s.TotalTicketsIssued</span>
+            </div>
+            <div class="small text-muted mt-1">
+                Tỷ lệ lấp đầy: @(s.TotalTicketsIssued == 0 ? 0 : Math.Round(s.TotalTicketsSold * 100.0 / s.TotalTicketsIssued, 1))%
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="panel mb-0 h-100">
+            <div class="text-muted small fw-semibold">TỶ LỆ CHECK-IN</div>
+            <div class="fs-3 fw-bold mt-1 text-success">
+                @s.CheckInRate%
+            </div>
+            <div class="small text-muted mt-1">@s.CheckedInCount / @s.ValidTicketsCount vé hợp lệ đã vào cổng</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="panel mb-0 h-100">
+            <div class="text-muted small fw-semibold">KHÁN GIẢ MUA VÉ</div>
+            <div class="fs-3 fw-bold mt-1">
+                @s.DistinctBuyers <span class="fs-6 text-muted fw-normal">người</span>
+            </div>
+            <div class="small text-muted mt-1">@s.NewBuyers khách mới · @s.ReturningBuyers khách quay lại</div>
+        </div>
+    </div>
+</div>
+
+<!-- Khối thống kê khán giả & tương tác -->
+<div class="panel mb-3">
+    <h6 class="fw-bold mb-3">Thống kê khán giả & Tương tác cộng đồng</h6>
+    <div class="row g-3 text-center">
+        <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3" style="background:#faf8ff; border:1px solid var(--line);">
+                <div class="fs-4 fw-bold" style="color:var(--brand);">@s.DistinctBuyers</div>
+                <div class="small text-muted">Người mua khác nhau</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3" style="background:#faf8ff; border:1px solid var(--line);">
+                <div class="fs-4 fw-bold text-primary">@s.NewBuyers / @s.ReturningBuyers</div>
+                <div class="small text-muted">Khách mới / Khách quay lại</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3" style="background:#faf8ff; border:1px solid var(--line);">
+                <div class="fs-4 fw-bold" style="color:var(--brand2);">@s.EventLikes</div>
+                <div class="small text-muted">Lượt thích sự kiện</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3" style="background:#faf8ff; border:1px solid var(--line);">
+                <div class="fs-4 fw-bold text-dark">@s.OrganizerFollowers</div>
+                <div class="small text-muted">Người theo dõi BTC</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4 Biểu đồ Chart.js -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="panel mb-0 h-100">
+            <h6 class="fw-bold mb-3">1. Số vé bán theo ngày</h6>
+            <div style="height: 250px;"><canvas id="chartTicketsDaily"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel mb-0 h-100">
+            <h6 class="fw-bold mb-3">2. Doanh thu theo ngày (VNĐ)</h6>
+            <div style="height: 250px;"><canvas id="chartRevenueDaily"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel mb-0 h-100">
+            <h6 class="fw-bold mb-3">3. Tỷ lệ Check-in thực tế</h6>
+            <div style="height: 250px;"><canvas id="chartCheckIn"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="panel mb-0 h-100">
+            <h6 class="fw-bold mb-3">4. Phân bổ vé theo hạng vé</h6>
+            <div style="height: 250px;"><canvas id="chartTicketTypes"></canvas></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        (async function () {
+            const res = await fetch('/api/events/@Model.Event.EventId/stats');
+            if (!res.ok) return;
+            const data = await res.json();
+
+            const dates = data.dailyStats.length ? data.dailyStats.map(x => x.dateLabel) : ['Chưa có dữ liệu'];
+            const ticketsDaily = data.dailyStats.length ? data.dailyStats.map(x => x.ticketsSold) : [0];
+            const revenueDaily = data.dailyStats.length ? data.dailyStats.map(x => x.revenue) : [0];
+
+            // 1. Vé bán theo ngày
+            new Chart(document.getElementById('chartTicketsDaily'), {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Vé bán ra',
+                        data: ticketsDaily,
+                        borderColor: '#7c3aed',
+                        backgroundColor: 'rgba(124, 58, 237, 0.14)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+
+            // 2. Doanh thu theo ngày
+            new Chart(document.getElementById('chartRevenueDaily'), {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Doanh thu (đ)',
+                        data: revenueDaily,
+                        backgroundColor: '#ec4899',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            // 3. Tỷ lệ Check-in
+            const notCheckedIn = Math.max(0, data.validTicketsCount - data.checkedInCount);
+            new Chart(document.getElementById('chartCheckIn'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Đã check-in', 'Chưa check-in'],
+                    datasets: [{
+                        data: data.validTicketsCount === 0 ? [0, 1] : [data.checkedInCount, notCheckedIn],
+                        backgroundColor: ['#16a34a', '#e2e8f0'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '68%'
+                }
+            });
+
+            // 4. Phân bổ theo loại vé
+            const ttNames = data.ticketTypeBreakdown.map(x => x.name);
+            const ttSold = data.ticketTypeBreakdown.map(x => x.soldQuantity);
+            const ttAvail = data.ticketTypeBreakdown.map(x => x.availableQuantity);
+
+            new Chart(document.getElementById('chartTicketTypes'), {
+                type: 'bar',
+                data: {
+                    labels: ttNames,
+                    datasets: [
+                        { label: 'Đã bán', data: ttSold, backgroundColor: '#7c3aed', borderRadius: 6 },
+                        { label: 'Còn lại', data: ttAvail, backgroundColor: '#ddd6fe', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { stacked: true },
+                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+                    }
+                }
+            });
+        })();
+    </script>
+}

@@ -1,7 +1,33 @@
-﻿@using Checkout.Models.ViewModels.MyEvents
+﻿@using System.Text.Json
+@using Checkout.Models.ViewModels.MyEvents
 @model EventFormViewModel
+@{
+    var serverErrors = ViewData.ModelState.Values
+        .SelectMany(v => v.Errors)
+        .Select(e => e.ErrorMessage)
+        .Where(m => !string.IsNullOrWhiteSpace(m))
+        .Distinct()
+        .ToList();
 
-<div asp-validation-summary="All" class="alert alert-danger"></div>
+    var invalidKeys = ViewData.ModelState
+        .Where(kv => kv.Value?.Errors.Count > 0)
+        .Select(kv => kv.Key)
+        .ToList();
+}
+
+<div id="form-error-box" class="alert alert-danger" style="@(serverErrors.Any() ? "" : "display:none")">
+    @if (serverErrors.Any())
+    {
+        <div class="fw-semibold mb-1">Vui lòng kiểm tra lại thông tin:</div>
+        <ul class="mb-0 ps-3">
+            @foreach (var err in serverErrors)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    }
+</div>
+
 <input type="hidden" asp-for="BannerUrl" />
 
 <div class="row g-4">
@@ -9,31 +35,35 @@
         <div class="panel">
             <h5 class="mb-3">Thông tin sự kiện</h5>
             <div class="mb-3">
-                <label asp-for="Title" class="form-label"></label>
+                <label asp-for="Title" class="form-label">Tên sự kiện<span class="req-star text-danger fw-bold ms-1" style="display:none">*</span></label>
                 <input asp-for="Title" class="form-control" placeholder="VD: Đêm nhạc Acoustic" />
             </div>
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
-                    <label asp-for="CategoryId" class="form-label"></label>
+                    <label asp-for="CategoryId" class="form-label">Danh mục<span class="req-star text-danger fw-bold ms-1" style="display:none">*</span></label>
                     <select asp-for="CategoryId" class="form-select" asp-items="@(new SelectList(Model.Categories, "Id", "Name"))">
                         <option value="0">-- Chọn danh mục --</option>
                     </select>
                 </div>
                 <div class="col-md-6">
-                    <label asp-for="Location" class="form-label"></label>
+                    <label asp-for="Location" class="form-label">Địa điểm<span class="req-star text-danger fw-bold ms-1" style="display:none">*</span></label>
                     <input asp-for="Location" class="form-control" placeholder="VD: Nhà hát Thành phố, Quận 1" />
                 </div>
                 <div class="col-md-6">
-                    <label asp-for="StartTime" class="form-label"></label>
-                    <input asp-for="StartTime" type="datetime-local" class="form-control" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                    <label asp-for="StartTime" class="form-label">Bắt đầu<span class="req-star text-danger fw-bold ms-1" style="display:none">*</span></label>
+                    <input asp-for="StartTime" type="datetime-local" class="form-control"
+                           value="@(Model.StartTime?.ToString("yyyy-MM-ddTHH:mm"))"
+                           min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
                 <div class="col-md-6">
-                    <label asp-for="EndTime" class="form-label"></label>
-                    <input asp-for="EndTime" type="datetime-local" class="form-control" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                    <label asp-for="EndTime" class="form-label">Kết thúc<span class="req-star text-danger fw-bold ms-1" style="display:none">*</span></label>
+                    <input asp-for="EndTime" type="datetime-local" class="form-control"
+                           value="@(Model.EndTime?.ToString("yyyy-MM-ddTHH:mm"))"
+                           min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
                 </div>
             </div>
             <div>
-                <label asp-for="Description" class="form-label"></label>
+                <label asp-for="Description" class="form-label">Mô tả<span class="req-star text-danger fw-bold ms-1" style="display:none">*</span></label>
                 <textarea asp-for="Description" rows="6" class="form-control" placeholder="Giới thiệu chương trình, nghệ sĩ, lưu ý..."></textarea>
             </div>
         </div>
@@ -73,3 +103,232 @@
         </div>
     </div>
 </div>
+
+<script>
+    (function() {
+        const form = document.getElementById('event-form') || document.querySelector('form[enctype="multipart/form-data"]');
+        const errBox = document.getElementById('form-error-box');
+        const ttList = document.getElementById('tt-list');
+        const ttTemplate = document.getElementById('tt-template');
+        const btnAddTt = document.getElementById('add-tt');
+        if (!form || !errBox || !ttList) return;
+
+        // 1. Đánh lại tiêu đề & name="TicketTypes[i].*" cho danh sách loại vé
+        function reindexTickets() {
+            const rows = ttList.querySelectorAll('.tt-row');
+            rows.forEach((row, idx) => {
+                const titleEl = row.querySelector('.tt-title');
+                if (titleEl) titleEl.textContent = `Loại vé ${idx + 1}`;
+
+                row.querySelectorAll('input, select, textarea').forEach(inp => {
+                    const origName = inp.getAttribute('name');
+                    if (!origName) return;
+                    const baseName = origName.replace(/^TicketTypes\[\d+\]\./, '');
+                    inp.setAttribute('name', `TicketTypes[${idx}].${baseName}`);
+                });
+            });
+        }
+
+        function addTicketRow() {
+            if (!ttTemplate) return;
+            const clone = ttTemplate.content.cloneNode(true);
+            ttList.appendChild(clone);
+            reindexTickets();
+        }
+
+        // Nếu chưa có dòng vé nào (VD: reload sau lỗi), tự chèn sẵn 1 dòng
+        if (ttList.querySelectorAll('.tt-row').length === 0) {
+            addTicketRow();
+        } else {
+            reindexTickets();
+        }
+
+        if (btnAddTt) {
+            btnAddTt.addEventListener('click', addTicketRow);
+        }
+
+        ttList.addEventListener('click', function(e) {
+            const btnRemove = e.target.closest('.remove-tt');
+            if (!btnRemove) return;
+            const row = btnRemove.closest('.tt-row');
+            if (row) {
+                row.remove();
+                reindexTickets();
+            }
+        });
+
+        // 2. Xem trước ảnh banner khi chọn file
+        const bannerInput = form.querySelector('input[name="BannerFile"]');
+        const bannerPreview = document.getElementById('banner-preview');
+        if (bannerInput && bannerPreview) {
+            bannerInput.addEventListener('change', function() {
+                const file = this.files && this.files[0];
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                bannerPreview.style.backgroundImage = `url('${url}')`;
+                bannerPreview.textContent = '';
+            });
+        }
+
+        // 3. Xử lý đánh dấu * đỏ & khung báo lỗi khi bấm "Lưu và gửi duyệt"
+        function setFieldError(el, hasError) {
+            if (!el) return;
+            el.classList.toggle('is-invalid', hasError);
+            const wrap = el.closest('div');
+            const star = wrap ? wrap.querySelector('.req-star') : null;
+            if (star) star.style.display = hasError ? 'inline' : 'none';
+        }
+
+        function clearAllErrors() {
+            form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            form.querySelectorAll('.req-star').forEach(s => s.style.display = 'none');
+        }
+
+        const serverKeys = @Html.Raw(JsonSerializer.Serialize(invalidKeys));
+        serverKeys.forEach(k => {
+            const el = form.querySelector(`[name="${k}"]`);
+            if (el) setFieldError(el, true);
+        });
+
+        function validateForSubmit() {
+            reindexTickets();
+            clearAllErrors();
+            let hasMissing = false;
+            const logicErrors = [];
+            const now = new Date();
+
+            const title = form.querySelector('[name="Title"]');
+            const cat = form.querySelector('[name="CategoryId"]');
+            const loc = form.querySelector('[name="Location"]');
+            const start = form.querySelector('[name="StartTime"]');
+            const end = form.querySelector('[name="EndTime"]');
+            const desc = form.querySelector('[name="Description"]');
+
+            if (!title.value.trim()) { setFieldError(title, true); hasMissing = true; }
+            if (!cat.value || parseInt(cat.value, 10) <= 0) { setFieldError(cat, true); hasMissing = true; }
+            if (!loc.value.trim()) { setFieldError(loc, true); hasMissing = true; }
+            if (!desc.value.trim()) { setFieldError(desc, true); hasMissing = true; }
+
+            const startVal = start.value ? new Date(start.value) : null;
+            const endVal = end.value ? new Date(end.value) : null;
+
+            if (!startVal) {
+                setFieldError(start, true);
+                hasMissing = true;
+            } else if (startVal <= now) {
+                setFieldError(start, true);
+                logicErrors.push('Thời gian bắt đầu phải ở tương lai.');
+            }
+
+            if (!endVal) {
+                setFieldError(end, true);
+                hasMissing = true;
+            } else if (startVal && endVal <= startVal) {
+                setFieldError(end, true);
+                logicErrors.push('Thời gian kết thúc phải sau thời gian bắt đầu.');
+            }
+
+            const rows = ttList.querySelectorAll('.tt-row');
+            if (rows.length === 0) {
+                logicErrors.push('Cần ít nhất 1 loại vé.');
+            }
+
+            const seenNames = new Set();
+            rows.forEach((row, idx) => {
+                const label = `Loại vé ${idx + 1}`;
+                const rName = row.querySelector('input[name$="Name"]');
+                const rPrice = row.querySelector('input[name$="Price"]');
+                const rQty = row.querySelector('input[name$="TotalQuantity"]');
+                const rStart = row.querySelector('input[name$="SaleStartTime"]');
+                const rEnd = row.querySelector('input[name$="SaleEndTime"]');
+
+                const nameStr = (rName?.value || '').trim();
+                if (!nameStr) {
+                    setFieldError(rName, true);
+                    hasMissing = true;
+                } else {
+                    const norm = nameStr.toLowerCase();
+                    if (seenNames.has(norm)) {
+                        setFieldError(rName, true);
+                        logicErrors.push(`${label}: tên loại vé bị trùng.`);
+                    }
+                    seenNames.add(norm);
+                }
+
+                if (!rPrice || rPrice.value === '' || parseFloat(rPrice.value) < 0) {
+                    setFieldError(rPrice, true);
+                    hasMissing = true;
+                }
+
+                if (!rQty || rQty.value === '' || parseInt(rQty.value, 10) < 1) {
+                    setFieldError(rQty, true);
+                    hasMissing = true;
+                }
+
+                const sStart = rStart?.value ? new Date(rStart.value) : null;
+                const sEnd = rEnd?.value ? new Date(rEnd.value) : null;
+
+                if (!sStart) {
+                    setFieldError(rStart, true);
+                    hasMissing = true;
+                }
+
+                if (!sEnd) {
+                    setFieldError(rEnd, true);
+                    hasMissing = true;
+                } else {
+                    if (sStart && sEnd <= sStart) {
+                        setFieldError(rEnd, true);
+                        logicErrors.push(`${label}: thời gian đóng bán phải sau thời gian mở bán.`);
+                    }
+                    if (endVal && sEnd > endVal) {
+                        setFieldError(rEnd, true);
+                        logicErrors.push(`${label}: phải đóng bán trước khi sự kiện kết thúc.`);
+                    }
+                    if (sEnd <= now) {
+                        setFieldError(rEnd, true);
+                        logicErrors.push(`${label}: thời gian đóng bán phải ở tương lai.`);
+                    }
+                }
+            });
+
+            if (!hasMissing && logicErrors.length === 0) {
+                errBox.style.display = 'none';
+                errBox.innerHTML = '';
+                return true;
+            }
+
+            const messages = [];
+            if (hasMissing) messages.push('Vui lòng điền đầy đủ thông tin trước khi gửi duyệt.');
+            messages.push(...logicErrors);
+
+            errBox.innerHTML = `<div class="fw-semibold mb-1">Không thể gửi duyệt:</div><ul class="mb-0 ps-3">${messages.map(m => `<li>${m}</li>`).join('')}</ul>`;
+            errBox.style.display = 'block';
+            errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return false;
+        }
+
+        const btnSubmit = form.querySelector('button[name="submit"][value="submit"]');
+        if (btnSubmit) {
+            btnSubmit.addEventListener('click', function(e) {
+                if (!validateForSubmit()) {
+                    e.preventDefault();
+                }
+            });
+        }
+
+        // Tự động ẩn dấu * khi người dùng nhập bổ sung vào ô thiếu
+        form.addEventListener('input', function(e) {
+            const target = e.target;
+            if (target && target.classList.contains('is-invalid') && target.value.trim() !== '') {
+                setFieldError(target, false);
+            }
+        });
+        form.addEventListener('change', function(e) {
+            const target = e.target;
+            if (target && target.classList.contains('is-invalid') && target.value !== '' && target.value !== '0') {
+                setFieldError(target, false);
+            }
+        });
+    })();
+</script>

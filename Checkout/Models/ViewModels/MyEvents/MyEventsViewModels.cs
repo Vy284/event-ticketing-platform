@@ -82,11 +82,9 @@ public class EventFormViewModel : IValidatableObject
             if (EndTime.HasValue && t.SaleEndTime.HasValue && t.SaleEndTime.Value > EndTime.Value)
                 yield return new ValidationResult($"{label}: phải đóng bán trước khi sự kiện kết thúc.");
 
-            // Mới: đóng bán phải ở tương lai
             if (t.SaleEndTime.HasValue && t.SaleEndTime.Value <= DateTime.Now)
                 yield return new ValidationResult($"{label}: thời gian đóng bán phải ở tương lai.");
 
-            // Mới: tên loại vé không được trùng nhau
             var name = (t.Name ?? "").Trim().ToLower();
             if (name.Length > 0 && TicketTypes.Count(x => (x.Name ?? "").Trim().ToLower() == name) > 1)
                 yield return new ValidationResult($"{label}: tên loại vé bị trùng.");
@@ -109,4 +107,93 @@ public class MyEventListItemViewModel
     public string CoverStyle => string.IsNullOrEmpty(BannerUrl)
         ? $"background:linear-gradient(135deg,hsl({Id * 47 % 360},85%,58%),hsl({(Id * 47 + 70) % 360},85%,48%))"
         : $"background-image:url('{BannerUrl}')";
+}
+
+public class MyEventTicketTypeDetailViewModel
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public int TotalQuantity { get; set; }
+    public int AvailableQuantity { get; set; }
+    public int SoldQuantity => TotalQuantity - AvailableQuantity;
+    public DateTime SaleStartTime { get; set; }
+    public DateTime SaleEndTime { get; set; }
+}
+
+public class EventStaffItemViewModel
+{
+    public int StaffId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? AvatarUrl { get; set; }
+    public bool IsActive { get; set; }
+    public DateTime AssignedAt { get; set; }
+
+    public string Initial => FullName.Length > 0 ? FullName.Substring(0, 1).ToUpper() : "?";
+}
+
+public class MyEventDetailViewModel
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string? BannerUrl { get; set; }
+    public string Location { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public DateTime StartTime { get; set; }
+    public DateTime EndTime { get; set; }
+    public EventStatus Status { get; set; }
+    public string? RejectionReason { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
+
+    public List<MyEventTicketTypeDetailViewModel> TicketTypes { get; set; } = new();
+    public List<EventStaffItemViewModel> AssignedStaff { get; set; } = new();
+    public List<EventStaffItemViewModel> AvailableStaff { get; set; } = new();
+
+    public int TotalTickets => TicketTypes.Sum(t => t.TotalQuantity);
+    public int SoldTickets => TicketTypes.Sum(t => t.SoldQuantity);
+
+    public string CoverStyle => string.IsNullOrEmpty(BannerUrl)
+        ? $"background:linear-gradient(135deg,hsl({Id * 47 % 360},85%,58%),hsl({(Id * 47 + 70) % 360},85%,48%))"
+        : $"background-image:url('{BannerUrl}')";
+}
+
+public class StaffRowViewModel
+{
+    public int Id { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? AvatarUrl { get; set; }
+    public bool IsActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public List<string> AssignedEventTitles { get; set; } = new();
+}
+
+public class CreateStaffByClientViewModel
+{
+    [Required(ErrorMessage = "Vui lòng nhập họ tên"), StringLength(100)]
+    [Display(Name = "Họ và tên")]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập email"), EmailAddress(ErrorMessage = "Email không hợp lệ"), StringLength(200)]
+    [Display(Name = "Email đăng nhập")]
+    public string Email { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu"), MinLength(6, ErrorMessage = "Mật khẩu tối thiểu 6 ký tự")]
+    [Display(Name = "Mật khẩu")]
+    public string Password { get; set; } = string.Empty;
+
+    [Display(Name = "Gán ngay vào sự kiện (tùy chọn)")]
+    public int? AssignEventId { get; set; }
+}
+
+public class StaffManagementViewModel
+{
+    public string? Keyword { get; set; }
+    public int? EventId { get; set; }
+    public List<StaffRowViewModel> StaffList { get; set; } = new();
+    public List<CategoryOptionViewModel> MyEvents { get; set; } = new();
+    public CreateStaffByClientViewModel CreateForm { get; set; } = new();
 }

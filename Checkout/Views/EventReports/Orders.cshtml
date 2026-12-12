@@ -1,45 +1,94 @@
 ﻿@using Checkout.Models.Enums
-@model Checkout.Models.ViewModels.Reports.EventOrdersPageViewModel
+@model Checkout.Models.ViewModels.Reports.EventOrdersReportViewModel
 @{
-    ViewData["Title"] = "Đơn hàng sự kiện";
+    ViewData["Title"] = "Đơn hàng - " + Model.Event.EventTitle;
+    var cur = Model.StatusFilter;
 }
 
-<partial name="_ReportHeader" model="Model.Header" />
-
-<div class="row g-3 mb-3">
-    <div class="col-sm-6 col-lg-3"><div class="panel mb-0"><div class="text-muted small">Đơn đã thanh toán</div><div class="fs-4 fw-bold">@Model.PaidOrders</div></div></div>
-    <div class="col-sm-6 col-lg-3"><div class="panel mb-0"><div class="text-muted small">Doanh thu</div><div class="fs-4 fw-bold">@Model.Revenue.ToString("N0") đ</div></div></div>
-</div>
+<partial name="_ReportNav" model="Model.Event" />
 
 <div class="mb-3">
-    <a class="chip @(Model.StatusFilter == null ? "chip-on" : "")" asp-action="Orders" asp-route-id="@Model.Header.EventId">Tất cả</a>
+    <a class="chip @(cur == null ? "chip-on" : "")" asp-action="Orders" asp-route-id="@Model.Event.EventId">Tất cả</a>
     @foreach (var s in Enum.GetValues<OrderStatus>())
     {
-        <a class="chip @(Model.StatusFilter == s ? "chip-on" : "")" asp-action="Orders"
-           asp-route-id="@Model.Header.EventId" asp-route-status="@s">@s</a>
+        <a class="chip @(cur == s ? "chip-on" : "")"
+           asp-action="Orders" asp-route-id="@Model.Event.EventId" asp-route-status="@s">
+            @(s switch
+            {
+                OrderStatus.Paid => "Đã thanh toán",
+                OrderStatus.PendingPayment => "Chờ thanh toán",
+                OrderStatus.Expired => "Hết hạn",
+                _ => "Đã hủy"
+            })
+        </a>
     }
 </div>
 
-<div class="panel p-0 table-responsive">
-    <table class="table align-middle mb-0">
-        <thead><tr><th>Mã đơn</th><th>Người mua</th><th>Vé</th><th>Tổng tiền</th><th>Trạng thái</th><th>Đặt lúc</th></tr></thead>
-        <tbody>
-            @if (!Model.Result.Items.Any())
-            {
-                <tr><td colspan="6" class="text-center text-muted py-4">Chưa có đơn nào.</td></tr>
-            }
-            @foreach (var o in Model.Result.Items)
-            {
-                <tr>
-                    <td>@o.OrderCode</td>
-                    <td>@o.BuyerName<div class="small text-muted">@o.BuyerEmail</div></td>
-                    <td>@o.TicketCount</td>
-                    <td>@(o.TotalAmount == 0 ? "Miễn phí" : o.TotalAmount.ToString("N0") + " đ")</td>
-                    <td><partial name="_OrderStatusBadge" model="o.Status" /></td>
-                    <td>@o.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+<div class="panel p-0 overflow-hidden">
+    @if (!Model.Orders.Items.Any())
+    {
+        <div class="empty">
+            <div style="font-size:3rem">🧾</div>
+            <p class="mb-0">Chưa có đơn hàng nào ở mục này.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead style="background: #faf8ff;">
+                    <tr>
+                        <th class="ps-4">Mã đơn</th>
+                        <th>Người mua</th>
+                        <th>Chi tiết vé</th>
+                        <th>Tổng tiền</th>
+                        <th>Trạng thái</th>
+                        <th class="pe-4">Thời gian tạo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Orders.Items)
+                    {
+                        <tr>
+                            <td class="ps-4 fw-bold" style="color: var(--brand);">@o.OrderCode</td>
+                            <td>
+                                <div class="fw-semibold">@o.BuyerName</div>
+                                <div class="small text-muted">@o.BuyerEmail</div>
+                            </td>
+                            <td>
+                                <div>@o.TicketSummary</div>
+                                <div class="small text-muted">Tổng: @o.TicketCount vé</div>
+                            </td>
+                            <td class="fw-bold">
+                                @(o.TotalAmount == 0 ? "Miễn phí" : o.TotalAmount.ToString("N0") + " đ")
+                            </td>
+                            <td><partial name="_OrderStatusBadge" model="o.Status" /></td>
+                            <td class="pe-4 small text-muted">
+                                <div>Tạo: @o.CreatedAt.ToString("HH:mm dd/MM/yyyy")</div>
+                                @if (o.PaidAt.HasValue)
+                                {
+                                    <div class="text-success">TT: @o.PaidAt.Value.ToString("HH:mm dd/MM/yyyy")</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="pb-3">
+            @await Html.PartialAsync("_Pagination", Model.Orders)
+        </div>
+    }
 </div>
-@await Html.PartialAsync("_Pagination", Model.Result)
+
+@section Scripts {
+    @if (cur.HasValue)
+    {
+        <script>
+            document.querySelectorAll('.pagination a.page-link').forEach(a => {
+                const p = a.dataset.page;
+                if (p) a.href = `?status=@cur&page=${p}`;
+            });
+        </script>
+    }
+}
