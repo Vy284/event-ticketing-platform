@@ -1,0 +1,100 @@
+﻿@model Checkout.Models.Common.PagedResult<Checkout.Areas.Admin.Models.UserRowViewModel>
+@using Checkout.Models.Enums
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+    string? q = ViewBag.Q;
+    UserRole? role = ViewBag.Role;
+    int? me = ViewBag.Me;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="page-title mb-0">Quản lý người dùng</h2>
+    <a class="btn btn-brand" asp-action="CreateStaff">＋ Tạo tài khoản Staff</a>
+</div>
+
+<form class="d-flex flex-wrap gap-2 mb-3" method="get" asp-action="Index">
+    <input class="form-control" style="width:350px;max-width:100%" name="q" value="@q" placeholder="Tìm theo tên hoặc email..." />
+    <select class="form-select" style="width:150px;max-width:100%" name="role">
+        <option value="">Tất cả vai trò</option>
+        @foreach (UserRole r in Enum.GetValues(typeof(UserRole)))
+        {
+            <option value="@r" selected="@(role == r)">@r</option>
+        }
+    </select>
+    <button class="btn btn-brand" type="submit">Lọc</button>
+    <a class="btn btn-outline-secondary d-inline-flex align-items-center" asp-action="Index">Đặt lại</a>
+</form>
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Họ tên</th>
+                <th>Email</th>
+                <th>Vai trò</th>
+                <th>Trạng thái</th>
+                <th>Ngày tạo</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">Không tìm thấy người dùng nào.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var u in Model.Items)
+                {
+                    <tr>
+                        <td>@u.Id</td>
+                        <td>@u.FullName</td>
+                        <td>@u.Email</td>
+                        <td><span class="badge bg-secondary">@u.Role</span></td>
+                        <td>
+                            @if (u.IsActive)
+                            {
+                                <span class="badge bg-success">Hoạt động</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Đã khóa</span>
+                            }
+                        </td>
+                        <td>@u.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td class="text-end">
+                            @if (me != u.Id && u.Role != UserRole.Admin)
+                            {
+                                <form class="d-inline" method="post" asp-action="SetActive">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@u.Id" />
+                                    <input type="hidden" name="active" value="@(u.IsActive ? "false" : "true")" />
+                                    <button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")" type="submit">
+                                        @(u.IsActive ? "Khóa" : "Mở khóa")
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang người dùng">
+        <ul class="pagination justify-content-center">
+            @for (int p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-q="@q" asp-route-role="@role" asp-route-page="@p">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

@@ -7,6 +7,8 @@ public interface IEmailService
 {
     Task SendOrderConfirmationAsync(int orderId);
     Task SendEventCancelledAsync(IEnumerable<int> orderIds);
+    Task<bool> SendEventReminderAsync(int orderId);            // true = đã gửi
+    Task<bool> SendTicketsAvailableAsync(int waitingListId);   // true = đã gửi
 }
 public interface IWaitingListService { Task NotifyAsync(int ticketTypeId, int returnedQuantity); }
 
@@ -35,6 +37,16 @@ public class FakeEmailService : IEmailService
     {
         _log.LogInformation("[FAKE EMAIL] Báo hủy sự kiện cho {Count} đơn", orderIds.Count());
         return Task.CompletedTask;
+    }
+    public Task<bool> SendEventReminderAsync(int orderId)
+    {
+        _log.LogInformation("[FAKE EMAIL] Nhắc lịch đơn {OrderId}", orderId);
+        return Task.FromResult(true);
+    }
+    public Task<bool> SendTicketsAvailableAsync(int waitingListId)
+    {
+        _log.LogInformation("[FAKE EMAIL] Báo có vé cho waiting list {Id}", waitingListId);
+        return Task.FromResult(true);
     }
 }
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Checkout.Data;
 using Checkout.Extensions;
+using Checkout.Middleware;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,7 @@ builder.Services.AddAuthorization(o =>
 
 builder.Services.AddCheckoutModule(builder.Configuration);
 builder.Services.AddMyEventsModule();
+builder.Services.AddAccountModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -78,9 +80,11 @@ using (var scope = app.Services.CreateScope())
     SeedData.Initialize(db);
 }
 
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
@@ -93,6 +97,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+app.MapAreaControllerRoute(
+    name: "admin",
+    areaName: "Admin",
+    pattern: "Admin/{controller=Events}/{action=Index}/{id?}")
+    .WithStaticAssets();
 
 app.MapControllerRoute(
     name: "default",

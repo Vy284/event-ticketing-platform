@@ -1,18 +1,21 @@
 ﻿using Checkout.Data;
 using Checkout.Models.Common;
 using Checkout.Models.Enums;
-using Checkout.Models.ViewModels.Admin;
+using Checkout.Areas.Admin.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Checkout.Controllers;
+namespace Checkout.Areas.Admin.Controllers;
 
+[Area("Admin")]
 [Authorize(Policy = "AdminOnly")]
-public class AdminEventsController : Controller
+public class EventsController : Controller
 {
     private readonly ApplicationDbContext _db;
-    public AdminEventsController(ApplicationDbContext db) => _db = db;
+    public EventsController(ApplicationDbContext db) => _db = db;
+
+    public IActionResult Index() => RedirectToAction(nameof(Pending));
 
     public async Task<IActionResult> Pending(int page = 1)
     {

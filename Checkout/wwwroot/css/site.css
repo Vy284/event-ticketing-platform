@@ -1082,3 +1082,7 @@ a.chip-on:hover {
         height: 140px
     }
 }
+
+.validation-summary-valid {
+    display: none;
+}

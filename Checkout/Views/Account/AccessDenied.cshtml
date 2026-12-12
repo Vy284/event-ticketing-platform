@@ -1,7 +1,14 @@
-﻿@{ ViewData["Title"] = "Không có quyền"; }
+﻿@using System.Security.Claims
+@{
+    ViewData["Title"] = "Không có quyền";
+    // Về đúng trang chủ của vai trò: Admin -> duyệt sự kiện, Staff -> soát vé, còn lại -> trang chủ
+    var home = Enum.TryParse<Checkout.Models.Enums.UserRole>(User.FindFirstValue(ClaimTypes.Role), out var r)
+        ? Checkout.Services.AuthHelper.HomeFor(r)
+        : "/";
+}
 <div class="empty">
     <div style="font-size:3.5rem">🚫</div>
     <h3 class="fw-bold">Bạn không có quyền truy cập trang này</h3>
     <p>Trang này dành cho vai trò khác. Hãy quay lại trang chủ hoặc đăng nhập bằng tài khoản phù hợp.</p>
-    <a class="btn btn-brand" href="/">Về trang chủ</a>
+    <a class="btn btn-brand" href="@home">@(home == "/" ? "Về trang chủ" : "Về trang làm việc")</a>
 </div>

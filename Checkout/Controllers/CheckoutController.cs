@@ -1,9 +1,11 @@
 ﻿using System.Security.Claims;
+using Checkout.Data;
 using Checkout.Models.Enums;
 using Checkout.Models.ViewModels.Checkout;
 using Checkout.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Checkout.Controllers;
 
@@ -11,23 +13,48 @@ namespace Checkout.Controllers;
 public class CheckoutController : Controller
 {
     private const string PendingKey = "PendingOrderId";
+    private const int MaxTicketsPerType = 5;
     private readonly IOrderService _orders;
+    private readonly ApplicationDbContext _db;
 
-    public CheckoutController(IOrderService orders) => _orders = orders;
+    public CheckoutController(IOrderService orders, ApplicationDbContext db)
+    {
+        _orders = orders;
+        _db = db;
+    }
 
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Reserve(ReserveRequestViewModel model)
     {
-        if (!ModelState.IsValid || model.Items.Sum(i => i.Quantity) < 1)
+        if (!ModelState.IsValid ||
+            model.Items.Count == 0 ||
+            model.Items.Any(i => i.Quantity < 0 || i.Quantity > MaxTicketsPerType) ||
+            model.Items.Sum(i => i.Quantity) < 1)
         {
-            TempData["Error"] = "Vui lòng chọn ít nhất 1 vé (tối đa 5 vé mỗi loại).";
+            TempData["Error"] = $"Vui lòng chọn từ 1 đến {MaxTicketsPerType} vé cho mỗi loại vé.";
             return RedirectToAction("Details", "Events", new { id = model.EventId });
         }
 
-        // Gộp trường hợp form bị sửa trùng TicketTypeId
-        var quantities = model.Items.GroupBy(i => i.TicketTypeId)
+        // Chủ sự kiện không được tự đặt vé sự kiện của mình (kiểm tra ở server)
+        var organizerId = await _db.Events.AsNoTracking()
+            .Where(e => e.Id == model.EventId)
+            .Select(e => (int?)e.OrganizerId)
+            .FirstOrDefaultAsync();
+
+        if (organizerId == null) return NotFound();
+
+        if (organizerId == UserId)
+        {
+            TempData["Error"] = "Bạn là người tổ chức sự kiện này nên không thể đặt vé.";
+            return RedirectToAction("Details", "Events", new { id = model.EventId });
+        }
+
+        // Gộp trường hợp form bị sửa trùng TicketTypeId và bỏ các dòng 0 vé
+        var quantities = model.Items
+            .Where(i => i.Quantity > 0)
+            .GroupBy(i => i.TicketTypeId)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Quantity));
 
         var result = await _orders.ReserveAsync(UserId, model.EventId, quantities);
@@ -88,6 +115,7 @@ public class CheckoutController : Controller
     {
         var vm = await _orders.GetOrderDetailAsync(id, UserId);
         if (vm == null) return NotFound();
+        if (vm.Status == OrderStatus.Paid) return RedirectToAction(nameof(Confirmation), new { id });
         return View(vm);
     }
 }

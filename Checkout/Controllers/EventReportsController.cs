@@ -1,4 +1,4 @@
-﻿using Checkout.Models.Enums;
+using Checkout.Models.Enums;
 using Checkout.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
