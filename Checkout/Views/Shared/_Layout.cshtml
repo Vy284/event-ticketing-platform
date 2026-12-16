@@ -20,7 +20,9 @@
 
     var ctl = (ViewContext.RouteData.Values["controller"] as string) ?? "";
     var act = (ViewContext.RouteData.Values["action"] as string) ?? "";
+    var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
     string Act(params string[] c) => c.Any(x => string.Equals(x, ctl, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+    string ActAdmin(params string[] c) => string.Equals(area, "Admin", StringComparison.OrdinalIgnoreCase) && c.Any(x => string.Equals(x, ctl, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
     var isStaffPage = string.Equals(ctl, "MyEvents", StringComparison.OrdinalIgnoreCase)
                       && string.Equals(act, "Staff", StringComparison.OrdinalIgnoreCase);
     var isMyEventsActive = (string.Equals(ctl, "MyEvents", StringComparison.OrdinalIgnoreCase) && !isStaffPage)
