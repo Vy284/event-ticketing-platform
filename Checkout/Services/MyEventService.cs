@@ -2,10 +2,13 @@
 using Checkout.Models.Common;
 using Checkout.Models.Entities;
 using Checkout.Models.Enums;
+using Checkout.Models.ViewModels.Events;
 using Checkout.Models.ViewModels.MyEvents;
 using Microsoft.EntityFrameworkCore;
 
 namespace Checkout.Services;
+
+public record EventActionResult(bool Ok, bool Forbidden = false, string? Error = null);
 
 // Một nơi duy nhất kiểm tra "sự kiện này có phải của người đăng nhập không"
 public interface IEventOwnershipService
@@ -26,10 +29,20 @@ public class EventOwnershipService : IEventOwnershipService
 public interface IMyEventService
 {
     Task<PagedResult<MyEventListItemViewModel>> ListAsync(int userId, EventStatus? status, int page);
+    Task<MyEventDetailViewModel?> GetDetailAsync(int userId, int eventId);
     Task<EventFormViewModel?> GetFormAsync(int userId, int eventId);
     Task<int?> SaveAsync(int userId, EventFormViewModel vm, string? newBannerUrl);
-    Task<(bool Ok, string? Error)> SubmitAsync(int userId, int eventId);
-    Task<(bool Ok, string? Error)> CancelAsync(int userId, int eventId);
+    Task<EventActionResult> SubmitAsync(int userId, int eventId);
+    Task<EventActionResult> CancelAsync(int userId, int eventId);
+
+    // Gán / gỡ Staff cho sự kiện
+    Task<EventActionResult> AddStaffToEventAsync(int userId, int eventId, int staffId);
+    Task<EventActionResult> RemoveStaffFromEventAsync(int userId, int eventId, int staffId);
+
+    // Quản lý tài khoản Staff của BTC
+    Task<StaffManagementViewModel> GetStaffManagementAsync(int userId, string? keyword, int? eventId);
+    Task<EventActionResult> CreateStaffAsync(int userId, CreateStaffByClientViewModel vm);
+    Task<EventActionResult> ToggleStaffActiveAsync(int userId, int staffId);
 }
 
 public class MyEventService : IMyEventService
@@ -71,6 +84,67 @@ public class MyEventService : IMyEventService
             .ToPagedResultAsync(page, 10);
     }
 
+    public async Task<MyEventDetailViewModel?> GetDetailAsync(int userId, int eventId)
+    {
+        var vm = await _db.Events.AsNoTracking()
+            .Where(e => e.Id == eventId && e.OrganizerId == userId)
+            .Select(e => new MyEventDetailViewModel
+            {
+                Id = e.Id,
+                Title = e.Title,
+                Description = e.Description,
+                BannerUrl = e.BannerUrl,
+                Location = e.Location,
+                CategoryName = e.Category.Name,
+                StartTime = e.StartTime,
+                EndTime = e.EndTime,
+                Status = e.Status,
+                RejectionReason = e.RejectionReason,
+                CreatedAt = e.CreatedAt,
+                CancelledAt = e.CancelledAt,
+                TicketTypes = e.TicketTypes.OrderBy(t => t.Id).Select(t => new MyEventTicketTypeDetailViewModel
+                {
+                    Id = t.Id,
+                    Name = t.Name,
+                    Price = t.Price,
+                    TotalQuantity = t.TotalQuantity,
+                    AvailableQuantity = t.AvailableQuantity,
+                    SaleStartTime = t.SaleStartTime,
+                    SaleEndTime = t.SaleEndTime
+                }).ToList(),
+                AssignedStaff = e.StaffAssignments
+                    .OrderByDescending(s => s.AssignedAt)
+                    .Select(s => new EventStaffItemViewModel
+                    {
+                        StaffId = s.StaffId,
+                        FullName = s.Staff.FullName,
+                        Email = s.Staff.Email,
+                        AvatarUrl = s.Staff.AvatarUrl,
+                        IsActive = s.Staff.IsActive,
+                        AssignedAt = s.AssignedAt
+                    }).ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        if (vm == null) return null;
+
+        var assignedIds = vm.AssignedStaff.Select(s => s.StaffId).ToHashSet();
+        vm.AvailableStaff = await _db.Users.AsNoTracking()
+            .Where(u => u.Role == UserRole.Staff && u.OwnerClientId == userId && u.IsActive && !assignedIds.Contains(u.Id))
+            .OrderBy(u => u.FullName)
+            .Select(u => new EventStaffItemViewModel
+            {
+                StaffId = u.Id,
+                FullName = u.FullName,
+                Email = u.Email,
+                AvatarUrl = u.AvatarUrl,
+                IsActive = u.IsActive
+            })
+            .ToListAsync();
+
+        return vm;
+    }
+
     public async Task<EventFormViewModel?> GetFormAsync(int userId, int eventId)
     {
         var ev = await _owner.GetOwnedEventAsync(eventId, userId);
@@ -99,9 +173,11 @@ public class MyEventService : IMyEventService
         };
     }
 
-    // Trả về Id sự kiện, hoặc null nếu không phải chủ / không còn được sửa
     public async Task<int?> SaveAsync(int userId, EventFormViewModel vm, string? newBannerUrl)
     {
+        if (!await _db.Categories.AnyAsync(c => c.Id == vm.CategoryId))
+            return null;
+
         Event ev;
         if (vm.Id == null)
         {
@@ -112,10 +188,8 @@ public class MyEventService : IMyEventService
         {
             var owned = await _owner.GetOwnedEventAsync(vm.Id.Value, userId);
             if (owned == null) return null;
-            // Chỉ Draft/Rejected mới sửa được (Published thì chỉ hủy được)
             if (owned.Status != EventStatus.Draft && owned.Status != EventStatus.Rejected) return null;
             ev = owned;
-            // Sự kiện chưa mở bán nên chưa có đơn: thay mới toàn bộ loại vé cho đơn giản
             _db.TicketTypes.RemoveRange(ev.TicketTypes.ToList());
         }
 
@@ -145,37 +219,187 @@ public class MyEventService : IMyEventService
         return ev.Id;
     }
 
-    public async Task<(bool Ok, string? Error)> SubmitAsync(int userId, int eventId)
+    public async Task<EventActionResult> SubmitAsync(int userId, int eventId)
     {
         var ev = await _owner.GetOwnedEventAsync(eventId, userId);
-        if (ev == null) return (false, "Không tìm thấy sự kiện.");
+        if (ev == null) return new(false, Forbidden: true);
         if (ev.Status != EventStatus.Draft && ev.Status != EventStatus.Rejected)
-            return (false, "Chỉ gửi duyệt được sự kiện ở trạng thái Nháp hoặc Bị từ chối.");
-        if (ev.TicketTypes.Count == 0) return (false, "Sự kiện cần ít nhất 1 loại vé.");
-        if (ev.StartTime <= DateTime.Now) return (false, "Thời gian bắt đầu đã qua, hãy sửa lại trước khi gửi.");
+            return new(false, Error: "Chỉ gửi duyệt được sự kiện ở trạng thái Nháp hoặc Bị từ chối.");
+        if (ev.TicketTypes.Count == 0)
+            return new(false, Error: "Sự kiện cần ít nhất 1 loại vé.");
+        if (ev.StartTime <= DateTime.Now)
+            return new(false, Error: "Thời gian bắt đầu đã qua, hãy sửa lại trước khi gửi.");
 
         ev.Status = EventStatus.Pending;
         ev.RejectionReason = null;
         await _db.SaveChangesAsync();
-        return (true, null);
+        return new(true);
     }
 
-    public async Task<(bool Ok, string? Error)> CancelAsync(int userId, int eventId)
+    public async Task<EventActionResult> CancelAsync(int userId, int eventId)
     {
         var ev = await _owner.GetOwnedEventAsync(eventId, userId);
-        if (ev == null) return (false, "Không tìm thấy sự kiện.");
-        if (ev.Status != EventStatus.Published) return (false, "Chỉ hủy được sự kiện đang công khai.");
+        if (ev == null) return new(false, Forbidden: true);
+        if (ev.Status != EventStatus.Published)
+            return new(false, Error: "Chỉ hủy được sự kiện đang công khai.");
 
-        // 1) Hủy mọi đơn và vé (M2)  2) Đổi trạng thái  3) Gửi mail báo hủy (M1)
+        var now = DateTime.Now;
+        // 1) Đổi trạng thái sự kiện trước bằng cập nhật nguyên tử để chặn đơn đặt vé phát sinh
+        var affected = await _db.Events
+            .Where(e => e.Id == eventId && e.OrganizerId == userId && e.Status == EventStatus.Published)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.Status, EventStatus.Cancelled)
+                .SetProperty(e => e.CancelledAt, now));
+
+        if (affected == 0)
+            return new(false, Error: "Sự kiện đã được xử lý trước đó.");
+
+        // 2) Hủy mọi đơn và vé liên quan (M2)  3) Gửi mail báo hủy (M1)
         var affectedOrderIds = await _orders.CancelOrdersByEventAsync(eventId);
-
-        ev.Status = EventStatus.Cancelled;
-        ev.CancelledAt = DateTime.Now;
-        await _db.SaveChangesAsync();
 
         try { await _email.SendEventCancelledAsync(affectedOrderIds); }
         catch (Exception ex) { _log.LogError(ex, "Gửi mail hủy sự kiện {EventId} lỗi", eventId); }
 
-        return (true, null);
+        return new(true);
+    }
+
+    // ============ GÁN / GỠ STAFF CHO SỰ KIỆN ============
+    public async Task<EventActionResult> AddStaffToEventAsync(int userId, int eventId, int staffId)
+    {
+        var ev = await _owner.GetOwnedEventAsync(eventId, userId);
+        if (ev == null) return new(false, Forbidden: true);
+        if (ev.Status == EventStatus.Cancelled)
+            return new(false, Error: "Không thể phân công nhân viên cho sự kiện đã hủy.");
+
+        var staff = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == staffId && u.Role == UserRole.Staff && u.OwnerClientId == userId);
+        if (staff == null)
+            return new(false, Error: "Nhân viên không hợp lệ hoặc không thuộc quyền quản lý của bạn.");
+        if (!staff.IsActive)
+            return new(false, Error: "Tài khoản nhân viên này đang bị khóa.");
+
+        var exists = await _db.EventStaff.AnyAsync(es => es.EventId == eventId && es.StaffId == staffId);
+        if (exists)
+            return new(false, Error: "Nhân viên này đã được gán vào sự kiện.");
+
+        _db.EventStaff.Add(new EventStaff
+        {
+            EventId = eventId,
+            StaffId = staffId,
+            AssignedAt = DateTime.Now
+        });
+        await _db.SaveChangesAsync();
+        return new(true);
+    }
+
+    public async Task<EventActionResult> RemoveStaffFromEventAsync(int userId, int eventId, int staffId)
+    {
+        var ev = await _owner.GetOwnedEventAsync(eventId, userId);
+        if (ev == null) return new(false, Forbidden: true);
+
+        await _db.EventStaff
+            .Where(es => es.EventId == eventId && es.StaffId == staffId)
+            .ExecuteDeleteAsync();
+
+        return new(true);
+    }
+
+    // ============ QUẢN LÝ TÀI KHOẢN STAFF CỦA BTC ============
+    public async Task<StaffManagementViewModel> GetStaffManagementAsync(int userId, string? keyword, int? eventId)
+    {
+        var q = _db.Users.AsNoTracking()
+            .Where(u => u.Role == UserRole.Staff && u.OwnerClientId == userId);
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var kw = keyword.Trim();
+            q = q.Where(u => u.FullName.Contains(kw) || u.Email.Contains(kw));
+        }
+
+        if (eventId.HasValue)
+        {
+            var eid = eventId.Value;
+            q = q.Where(u => _db.EventStaff.Any(es => es.StaffId == u.Id && es.EventId == eid));
+        }
+
+        var list = await q.OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
+            .Select(u => new StaffRowViewModel
+            {
+                Id = u.Id,
+                FullName = u.FullName,
+                Email = u.Email,
+                AvatarUrl = u.AvatarUrl,
+                IsActive = u.IsActive,
+                CreatedAt = u.CreatedAt,
+                AssignedEventTitles = _db.EventStaff
+                    .Where(es => es.StaffId == u.Id)
+                    .OrderBy(es => es.Event.StartTime)
+                    .Select(es => es.Event.Title)
+                    .ToList()
+            })
+            .ToListAsync();
+
+        var myEvents = await _db.Events.AsNoTracking()
+            .Where(e => e.OrganizerId == userId && e.Status != EventStatus.Cancelled)
+            .OrderByDescending(e => e.CreatedAt)
+            .Select(e => new CategoryOptionViewModel { Id = e.Id, Name = e.Title })
+            .ToListAsync();
+
+        return new StaffManagementViewModel
+        {
+            Keyword = keyword,
+            EventId = eventId,
+            StaffList = list,
+            MyEvents = myEvents
+        };
+    }
+
+    public async Task<EventActionResult> CreateStaffAsync(int userId, CreateStaffByClientViewModel vm)
+    {
+        var emailNorm = vm.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email.ToLower() == emailNorm))
+            return new(false, Error: "Email này đã tồn tại trong hệ thống.");
+
+        var staff = new User
+        {
+            FullName = vm.FullName.Trim(),
+            Email = vm.Email.Trim(),
+            PasswordHash = PasswordHelper.Hash(vm.Password),
+            Role = UserRole.Staff,
+            OwnerClientId = userId,
+            IsActive = true,
+            CreatedAt = DateTime.Now
+        };
+        _db.Users.Add(staff);
+        await _db.SaveChangesAsync();
+
+        if (vm.AssignEventId.HasValue)
+        {
+            var validEv = await _db.Events.AnyAsync(e =>
+                e.Id == vm.AssignEventId.Value && e.OrganizerId == userId && e.Status != EventStatus.Cancelled);
+            if (validEv)
+            {
+                _db.EventStaff.Add(new EventStaff
+                {
+                    EventId = vm.AssignEventId.Value,
+                    StaffId = staff.Id,
+                    AssignedAt = DateTime.Now
+                });
+                await _db.SaveChangesAsync();
+            }
+        }
+
+        return new(true);
+    }
+
+    public async Task<EventActionResult> ToggleStaffActiveAsync(int userId, int staffId)
+    {
+        var staff = await _db.Users
+            .FirstOrDefaultAsync(u => u.Id == staffId && u.Role == UserRole.Staff && u.OwnerClientId == userId);
+        if (staff == null) return new(false, Forbidden: true);
+
+        staff.IsActive = !staff.IsActive;
+        await _db.SaveChangesAsync();
+        return new(true);
     }
 }

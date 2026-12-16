@@ -1,17 +1,10 @@
-﻿@using Checkout.Models.Enums
-@model Checkout.Models.ViewModels.MyEvents.EventFormViewModel
-@{ ViewData["Title"] = "Sửa sự kiện"; }
-
-<h2 class="page-title">Sửa sự kiện</h2>
-
-@if (Model.Status == EventStatus.Rejected && !string.IsNullOrEmpty(Model.RejectionReason))
-{
-    <div class="alert alert-danger"><strong>Admin đã từ chối:</strong> @Model.RejectionReason<br />
-        Hãy chỉnh sửa theo góp ý rồi gửi duyệt lại.</div>
+﻿@model Checkout.Models.ViewModels.MyEvents.EventFormViewModel
+@{
+    ViewData["Title"] = "Chỉnh sửa sự kiện";
 }
 
-<form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data">
-    <partial name="_Form" model="Model" />
-</form>
+<h2 class="page-title">Chỉnh sửa sự kiện</h2>
 
-@section Scripts { <script src="~/js/event-form.js" asp-append-version="true"></script> }
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" novalidate id="event-form">
+    @await Html.PartialAsync("_Form", Model)
+</form>

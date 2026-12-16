@@ -1,0 +1,150 @@
+﻿@model Checkout.Models.ViewModels.MyEvents.StaffManagementViewModel
+@{
+    ViewData["Title"] = "Quản lý Staff";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="page-title mb-0">Quản lý Staff</h2>
+    <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#createStaffModal">
+        ＋ Tạo tài khoản Staff
+    </button>
+</div>
+
+<form method="get" asp-action="Staff" class="d-flex flex-wrap gap-2 mb-4">
+    <input name="keyword" value="@Model.Keyword" class="form-control" style="max-width: 280px;" placeholder="Tìm theo tên hoặc email..." />
+    <select name="eventId" class="form-select" style="max-width: 280px;">
+        <option value="">Tất cả sự kiện phụ trách</option>
+        @foreach (var ev in Model.MyEvents)
+        {
+            <option value="@ev.Id" selected="@(Model.EventId == ev.Id)">@ev.Name</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-brand">Lọc</button>
+    @if (!string.IsNullOrWhiteSpace(Model.Keyword) || Model.EventId.HasValue)
+    {
+        <a asp-action="Staff" class="btn btn-outline-brand px-3 d-flex align-items-center">Xóa lọc</a>
+    }
+</form>
+
+<div class="panel p-0 overflow-hidden">
+    @if (!Model.StaffList.Any())
+    {
+        <div class="empty">
+            <div style="font-size:3rem">👥</div>
+            <p>Chưa có tài khoản Staff nào thuộc quyền quản lý của bạn.</p>
+            <button type="button" class="btn btn-brand" data-bs-toggle="modal" data-bs-target="#createStaffModal">
+                Tạo tài khoản Staff đầu tiên
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead style="background: #faf8ff;">
+                    <tr>
+                        <th class="ps-4" style="width: 60px;">#</th>
+                        <th>Họ tên</th>
+                        <th>Email</th>
+                        <th>Sự kiện phụ trách</th>
+                        <th>Trạng thái</th>
+                        <th>Ngày tạo</th>
+                        <th class="text-end pe-4">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.StaffList.Count; i++)
+                    {
+                        var st = Model.StaffList[i];
+                        <tr>
+                            <td class="ps-4 text-muted">@(i + 1)</td>
+                            <td class="fw-semibold">@st.FullName</td>
+                            <td>@st.Email</td>
+                            <td>
+                                @if (!st.AssignedEventTitles.Any())
+                                {
+                                    <span class="text-muted small">Chưa phân công</span>
+                                }
+                                else
+                                {
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @foreach (var title in st.AssignedEventTitles)
+                                        {
+                                            <span class="chip chip-static mb-0 py-1 px-2 small">@title</span>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                @if (st.IsActive)
+                                {
+                                    <span class="status status-ok">Hoạt động</span>
+                                }
+                                else
+                                {
+                                    <span class="status status-off">Đã khóa</span>
+                                }
+                            </td>
+                            <td class="text-muted">@st.CreatedAt.ToString("dd/MM/yyyy")</td>
+                            <td class="text-end pe-4">
+                                <form asp-action="ToggleStaffActive" method="post" class="d-inline">
+                                    <input type="hidden" name="staffId" value="@st.Id" />
+                                    @if (st.IsActive)
+                                    {
+                                        <button type="submit" class="btn btn-sm btn-outline-danger rounded-3 px-3">Khóa</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="submit" class="btn btn-sm btn-outline-success rounded-3 px-3">Mở khóa</button>
+                                    }
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- Modal tạo tài khoản Staff mới -->
+<div class="modal fade" id="createStaffModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 20px; border: 0;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">Tạo tài khoản nhân viên soát vé</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="CreateStaff" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label asp-for="CreateForm.FullName" class="form-label"></label>
+                        <input asp-for="CreateForm.FullName" class="form-control" placeholder="VD: Nguyễn Văn A" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="CreateForm.Email" class="form-label"></label>
+                        <input asp-for="CreateForm.Email" type="email" class="form-control" placeholder="staff.a@gmail.com" required />
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="CreateForm.Password" class="form-label"></label>
+                        <input asp-for="CreateForm.Password" type="password" class="form-control" minlength="6" placeholder="Tối thiểu 6 ký tự" required />
+                    </div>
+                    <div>
+                        <label asp-for="CreateForm.AssignEventId" class="form-label"></label>
+                        <select asp-for="CreateForm.AssignEventId" class="form-select">
+                            <option value="">-- Chưa gán sự kiện (gán sau) --</option>
+                            @foreach (var ev in Model.MyEvents)
+                            {
+                                <option value="@ev.Id">@ev.Name</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-brand">Tạo tài khoản</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

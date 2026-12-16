@@ -1,19 +1,21 @@
 ﻿using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Checkout.Areas.Admin.Models;
 using Checkout.Data;
 using Checkout.Models.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Checkout.Controllers;
+namespace Checkout.Areas.Admin.Controllers;
 
+[Area("Admin")]
 [Authorize(Policy = "AdminOnly")]
-public class AdminCategoriesController : Controller
+public class CategoriesController : Controller
 {
     private readonly ApplicationDbContext _db;
-    public AdminCategoriesController(ApplicationDbContext db) => _db = db;
+    public CategoriesController(ApplicationDbContext db) => _db = db;
 
     public async Task<IActionResult> Index()
     {
@@ -102,12 +104,4 @@ public class AdminCategoriesController : Controller
         t = Regex.Replace(t, "[^a-z0-9]+", "-").Trim('-');
         return t.Length == 0 ? "category" : t;
     }
-}
-
-public class CategoryRow
-{
-    public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string? Description { get; set; }
-    public int EventCount { get; set; }
 }

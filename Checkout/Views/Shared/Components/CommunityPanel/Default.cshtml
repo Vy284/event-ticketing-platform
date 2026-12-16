@@ -1,0 +1,352 @@
+﻿@model Checkout.Models.ViewModels.Community.CommunityPanelViewModel
+@{
+    var login = "/Account/Login?returnUrl=" + Uri.EscapeDataString(Context.Request.Path.Value + Context.Request.QueryString.Value);
+}
+
+@Html.AntiForgeryToken()
+
+<style>
+    .cp-item { border-top: 1px solid #ececf3; padding: .6rem 0; }
+    .cp-text { white-space: pre-wrap; word-break: break-word; }
+    .cp-rec { display: block; padding: .5rem .75rem; border: 1px solid #ececf3; border-radius: 12px; text-decoration: none; color: inherit; }
+    .cp-rec:hover { background: #f6f4ff; }
+    .cp-act { margin-left: auto; display: flex; gap: .75rem; }
+</style>
+
+<div id="community-panel" class="panel mt-4"
+     data-event="@Model.EventId" data-organizer="@Model.OrganizerId" data-login="@login">
+
+    @* ===== Người tổ chức + follow ===== *@
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            Đơn vị tổ chức: <strong>@Model.OrganizerName</strong>
+            · <span id="cp-follow-count">@Model.FollowerCount</span> người theo dõi
+        </div>
+
+        @if (Model.IsClient && !Model.IsOrganizer)
+        {
+            <button type="button" id="cp-follow"
+                    class="btn btn-sm px-3 @(Model.IsFollowing ? "btn-brand" : "btn-outline-brand")">
+                @(Model.IsFollowing ? "Đang theo dõi" : "Theo dõi")
+            </button>
+        }
+        else if (!Model.IsAuthenticated)
+        {
+            <a class="btn btn-sm btn-outline-brand px-3" href="@login">Theo dõi</a>
+        }
+    </div>
+
+    @* ===== Đăng ký chờ vé ===== *@
+    @if (Model.SoldOut.Count > 0)
+    {
+        <div class="mt-3">
+            <h6 class="mb-2">Vé đã hết</h6>
+            @foreach (var s in Model.SoldOut)
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span>Loại vé <strong>@s.Name</strong> đã hết</span>
+
+                    @if (Model.IsClient && !Model.IsOrganizer)
+                    {
+                        <button type="button" class="btn btn-sm px-3 cp-wait @(s.Registered ? "btn-brand" : "btn-outline-brand")"
+                                data-type="@s.TicketTypeId" data-on="@(s.Registered ? "1" : "0")">
+                            @(s.Registered ? "Đã đăng ký chờ · Bấm để hủy" : "Báo cho tôi khi có vé")
+                        </button>
+                    }
+                    else if (!Model.IsAuthenticated)
+                    {
+                        <a class="btn btn-sm btn-outline-brand px-3" href="@login">Đăng nhập để chờ vé</a>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @* ===== Bình luận ===== *@
+    <h5 class="mt-4">Bình luận (<span id="cp-total">@Model.CommentTotal</span>)</h5>
+
+    @if (Model.IsClient)
+    {
+        <div class="mb-3">
+            <textarea id="cp-input" class="form-control" rows="2" maxlength="500"
+                      placeholder="Chia sẻ cảm nghĩ của bạn về sự kiện..."></textarea>
+            <div class="d-flex align-items-center justify-content-between mt-2">
+                <small id="cp-err" class="text-danger"></small>
+                <button type="button" id="cp-send" class="btn btn-brand btn-sm px-3">Gửi bình luận</button>
+            </div>
+        </div>
+    }
+    else if (!Model.IsAuthenticated)
+    {
+        <p class="text-muted"><a href="@login">Đăng nhập</a> bằng tài khoản Client để bình luận.</p>
+    }
+
+    <div id="cp-list">
+        @foreach (var c in Model.Comments)
+        {
+            <div class="cp-item" data-id="@c.Id">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <strong>@c.UserName</strong>
+                    <span class="text-muted small">@c.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                    @if (Model.IsClient && Model.CurrentUserId == c.UserId)
+                    {
+                        <span class="cp-act">
+                            <button type="button" class="btn btn-link btn-sm p-0 cp-edit">Sửa</button>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-danger cp-del">Xóa</button>
+                        </span>
+                    }
+                </div>
+                <div class="cp-text">@c.Content</div>
+            </div>
+        }
+    </div>
+
+    <p id="cp-empty" class="text-muted" @(Model.CommentTotal > 0 ? "hidden" : "")>Chưa có bình luận nào.</p>
+
+    <button type="button" id="cp-more" class="btn btn-outline-brand btn-sm px-3 mt-2"
+            @(Model.CommentTotal > Model.Comments.Count ? "" : "hidden")>
+        Xem thêm
+    </button>
+
+</div>
+
+@* ===== Gợi ý: khung thẻ riêng ===== *@
+<div id="cp-rec-box" class="panel mt-4" hidden>
+    <h5 class="mb-2">Có thể bạn quan tâm</h5>
+    <div id="cp-recs" class="d-flex flex-column gap-2"></div>
+</div>
+
+<script>
+(function () {
+    const root = document.getElementById('community-panel');
+    if (!root) return;
+
+    const eventId = root.dataset.event;
+    const organizerId = root.dataset.organizer;
+    const loginUrl = root.dataset.login;
+    const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+    const token = () => (tokenInput ? tokenInput.value : '');
+
+    async function call(method, url, body) {
+        const headers = { 'RequestVerificationToken': token() };
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        const res = await fetch(url, {
+            method: method,
+            headers: headers,
+            body: body !== undefined ? JSON.stringify(body) : undefined
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) { }
+        return { ok: res.ok, status: res.status, data: data };
+    }
+
+    function needLogin(r) {
+        if (r.status === 401) { location.href = loginUrl; return true; }
+        return false;
+    }
+
+    function messageOf(r, fallback) {
+        return (r.data && (r.data.message || r.data.title)) || fallback;
+    }
+
+    // ----- Follow -----
+    const followBtn = document.getElementById('cp-follow');
+    if (followBtn) {
+        followBtn.addEventListener('click', async function () {
+            followBtn.disabled = true;
+            const r = await call('POST', '/api/community/organizers/' + organizerId + '/follow');
+            followBtn.disabled = false;
+            if (needLogin(r)) return;
+            if (!r.ok) { alert(messageOf(r, 'Không thể thực hiện, vui lòng thử lại.')); return; }
+            followBtn.textContent = r.data.following ? 'Đang theo dõi' : 'Theo dõi';
+            followBtn.classList.toggle('btn-brand', r.data.following);
+            followBtn.classList.toggle('btn-outline-brand', !r.data.following);
+            document.getElementById('cp-follow-count').textContent = r.data.count;
+        });
+    }
+
+    // ----- Đăng ký chờ vé -----
+    root.querySelectorAll('.cp-wait').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const on = btn.dataset.on === '1';
+            btn.disabled = true;
+            const r = on
+                ? await call('DELETE', '/api/waitinglist/' + btn.dataset.type)
+                : await call('POST', '/api/waitinglist', { ticketTypeId: Number(btn.dataset.type) });
+            btn.disabled = false;
+            if (needLogin(r)) return;
+            if (!r.ok) { alert(messageOf(r, 'Không thể thực hiện, vui lòng thử lại.')); return; }
+            const now = !on;
+            btn.dataset.on = now ? '1' : '0';
+            btn.textContent = now ? 'Đã đăng ký chờ · Bấm để hủy' : 'Báo cho tôi khi có vé';
+            btn.classList.toggle('btn-brand', now);
+            btn.classList.toggle('btn-outline-brand', !now);
+        });
+    });
+
+    // ----- Bình luận -----
+    const list = document.getElementById('cp-list');
+    const totalEl = document.getElementById('cp-total');
+    const emptyEl = document.getElementById('cp-empty');
+    const moreBtn = document.getElementById('cp-more');
+
+    function button(text, cls) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        b.textContent = text;
+        return b;
+    }
+
+    function commentEl(c) {
+        const box = document.createElement('div');
+        box.className = 'cp-item';
+        box.dataset.id = c.id;
+        const head = document.createElement('div');
+        head.className = 'd-flex flex-wrap align-items-center gap-2';
+        const name = document.createElement('strong');
+        name.textContent = c.userName;           // textContent: tự chống chèn mã HTML
+        const time = document.createElement('span');
+        time.className = 'text-muted small';
+        time.textContent = c.createdAt;
+        head.append(name, time);
+        if (c.mine) {
+            const act = document.createElement('span');
+            act.className = 'cp-act';
+            act.append(button('Sửa', 'btn btn-link btn-sm p-0 cp-edit'),
+                       button('Xóa', 'btn btn-link btn-sm p-0 text-danger cp-del'));
+            head.append(act);
+        }
+        const text = document.createElement('div');
+        text.className = 'cp-text';
+        text.textContent = c.content;
+        box.append(head, text);
+        return box;
+    }
+
+    const sendBtn = document.getElementById('cp-send');
+    if (sendBtn) {
+        const input = document.getElementById('cp-input');
+        const err = document.getElementById('cp-err');
+        sendBtn.addEventListener('click', async function () {
+            const content = input.value.trim();
+            err.textContent = '';
+            if (!content) { err.textContent = 'Vui lòng nhập nội dung bình luận.'; return; }
+            sendBtn.disabled = true;
+            const r = await call('POST', '/api/community/events/' + eventId + '/comments', { content: content });
+            sendBtn.disabled = false;
+            if (needLogin(r)) return;
+            if (!r.ok) { err.textContent = messageOf(r, 'Không gửi được bình luận.'); return; }
+            list.prepend(commentEl(r.data.item));
+            totalEl.textContent = r.data.total;
+            emptyEl.hidden = true;
+            input.value = '';
+        });
+    }
+
+    if (moreBtn) {
+        moreBtn.addEventListener('click', async function () {
+            moreBtn.disabled = true;
+            const shown = list.querySelectorAll('.cp-item').length;
+            const r = await call('GET', '/api/community/events/' + eventId + '/comments?skip=' + shown);
+            moreBtn.disabled = false;
+            if (!r.ok) return;
+            r.data.items.forEach(function (c) { list.append(commentEl(c)); });
+            moreBtn.hidden = !r.data.hasMore;
+        });
+    }
+
+    // ----- Sửa / xóa bình luận của mình (bắt sự kiện chung trên danh sách) -----
+    list.addEventListener('click', async function (e) {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const item = btn.closest('.cp-item');
+        if (!item) return;
+        const url = '/api/community/events/' + eventId + '/comments/' + item.dataset.id;
+        const textEl = item.querySelector('.cp-text');
+
+        if (btn.classList.contains('cp-del')) {
+            if (!confirm('Xóa bình luận này?')) return;
+            btn.disabled = true;
+            const r = await call('DELETE', url);
+            btn.disabled = false;
+            if (needLogin(r)) return;
+            if (!r.ok) { alert(messageOf(r, 'Không xóa được bình luận.')); return; }
+            item.remove();
+            totalEl.textContent = r.data.total;
+            emptyEl.hidden = r.data.total > 0;
+            return;
+        }
+
+        if (btn.classList.contains('cp-edit')) {
+            if (item.querySelector('.cp-editor')) return;
+            const editor = document.createElement('div');
+            editor.className = 'cp-editor mt-1';
+            const area = document.createElement('textarea');
+            area.className = 'form-control';
+            area.rows = 2;
+            area.maxLength = 500;
+            area.value = textEl.textContent;
+            const err = document.createElement('small');
+            err.className = 'text-danger';
+            const bar = document.createElement('div');
+            bar.className = 'd-flex align-items-center justify-content-between mt-1';
+            const group = document.createElement('span');
+            group.className = 'd-flex gap-2';
+            group.append(button('Lưu', 'btn btn-brand btn-sm px-3 cp-save'),
+                         button('Hủy', 'btn btn-outline-brand btn-sm px-3 cp-cancel'));
+            bar.append(err, group);
+            editor.append(area, bar);
+            textEl.hidden = true;
+            item.append(editor);
+            area.focus();
+            return;
+        }
+
+        const editor = item.querySelector('.cp-editor');
+        if (!editor) return;
+
+        if (btn.classList.contains('cp-cancel')) {
+            editor.remove();
+            textEl.hidden = false;
+            return;
+        }
+
+        if (btn.classList.contains('cp-save')) {
+            const content = editor.querySelector('textarea').value.trim();
+            const err = editor.querySelector('small');
+            err.textContent = '';
+            if (!content) { err.textContent = 'Nội dung không được để trống.'; return; }
+            btn.disabled = true;
+            const r = await call('PUT', url, { content: content });
+            btn.disabled = false;
+            if (needLogin(r)) return;
+            if (!r.ok) { err.textContent = messageOf(r, 'Không lưu được bình luận.'); return; }
+            textEl.textContent = r.data.item.content;
+            editor.remove();
+            textEl.hidden = false;
+        }
+    });
+
+    // ----- Gợi ý -----
+    (async function () {
+        const r = await call('GET', '/api/community/recommendations?eventId=' + eventId);
+        if (!r.ok || !r.data || r.data.length === 0) return;
+        const box = document.getElementById('cp-recs');
+        r.data.forEach(function (x) {
+            const a = document.createElement('a');
+            a.className = 'cp-rec';
+            a.href = x.url;
+            const t = document.createElement('div');
+            t.className = 'fw-semibold';
+            t.textContent = x.title;
+            const m = document.createElement('small');
+            m.className = 'text-muted';
+            m.textContent = x.category + ' · ' + x.startTime + (x.price ? ' · ' + x.price : '');
+            a.append(t, m);
+            box.append(a);
+        });
+        document.getElementById('cp-rec-box').hidden = false;
+    })();
+})();
+</script>

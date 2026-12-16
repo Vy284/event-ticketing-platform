@@ -67,7 +67,7 @@
 
         </div>
 
-        @* TODO khi merge: <vc:community-panel event-id="@Model.Id" /> (M1) *@
+        @await Component.InvokeAsync("CommunityPanel", new { eventId = Model.Id })
 
     </div>
 

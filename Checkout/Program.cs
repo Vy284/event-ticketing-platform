@@ -69,6 +69,7 @@ builder.Services.AddAuthorization(o =>
 
 builder.Services.AddCheckoutModule(builder.Configuration);
 builder.Services.AddMyEventsModule();
+builder.Services.AddAccountModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -97,6 +98,12 @@ app.UseAuthorization();
 app.UseCheckoutModule();
 
 app.MapStaticAssets();
+
+app.MapAreaControllerRoute(
+    name: "admin",
+    areaName: "Admin",
+    pattern: "Admin/{controller=Events}/{action=Index}/{id?}")
+    .WithStaticAssets();
 
 app.MapControllerRoute(
     name: "default",

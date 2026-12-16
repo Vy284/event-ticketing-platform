@@ -1,55 +1,108 @@
 ﻿@using Checkout.Models.Enums
-@model Checkout.Models.ViewModels.Reports.EventAttendeesPageViewModel
+@model Checkout.Models.ViewModels.Reports.EventAttendeesReportViewModel
 @{
-    ViewData["Title"] = "Người tham dự";
+    ViewData["Title"] = "Người tham dự - " + Model.Event.EventTitle;
 }
 
-<partial name="_ReportHeader" model="Model.Header" />
+<partial name="_ReportNav" model="Model.Event" />
 
-<div class="row g-3 mb-3">
-    <div class="col-sm-6 col-lg-3"><div class="panel mb-0"><div class="text-muted small">Tổng số vé</div><div class="fs-4 fw-bold">@Model.Total</div></div></div>
-    <div class="col-sm-6 col-lg-3"><div class="panel mb-0"><div class="text-muted small">Đã check-in</div><div class="fs-4 fw-bold">@Model.CheckedIn</div></div></div>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <form method="get" asp-action="Attendees" asp-route-id="@Model.Event.EventId" class="d-flex flex-wrap gap-2">
+        <input name="keyword" value="@Model.Keyword" class="form-control" style="max-width: 260px;"
+               placeholder="Tìm tên, email hoặc mã vé..." />
+        <select name="checkedIn" class="form-select" style="max-width: 200px;">
+            <option value="all" selected="@(Model.CheckedInFilter == "all")">Tất cả trạng thái</option>
+            <option value="used" selected="@(Model.CheckedInFilter == "used")">Đã check-in</option>
+            <option value="active" selected="@(Model.CheckedInFilter == "active")">Chưa check-in</option>
+        </select>
+        <button type="submit" class="btn btn-brand">Lọc</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Keyword) || Model.CheckedInFilter != "all")
+        {
+            <a asp-action="Attendees" asp-route-id="@Model.Event.EventId" class="btn btn-outline-brand px-3 d-flex align-items-center">Xóa lọc</a>
+        }
+    </form>
+
+    <div class="small fw-semibold px-3 py-2 rounded-pill" style="background:#efe9ff; color:var(--brand);">
+        Đã vào cổng: @Model.CheckedInCount / @Model.TotalValidTickets vé hợp lệ
+    </div>
 </div>
 
-<form method="get" class="d-flex gap-2 mb-3">
-    <input name="keyword" value="@Model.Keyword" class="form-control" style="max-width:320px" placeholder="Tìm tên, email hoặc mã vé" />
-    <button class="btn btn-brand">Tìm</button>
-</form>
-
-<div class="panel p-0 table-responsive">
-    <table class="table align-middle mb-0">
-        <thead><tr><th>Người mua</th><th>Loại vé</th><th>Mã vé</th><th>Trạng thái</th><th>Check-in lúc</th></tr></thead>
-        <tbody>
-            @if (!Model.Result.Items.Any())
-            {
-                <tr><td colspan="5" class="text-center text-muted py-4">Chưa có người tham dự.</td></tr>
-            }
-            @foreach (var a in Model.Result.Items)
-            {
-                <tr>
-                    <td>@a.BuyerName<div class="small text-muted">@a.BuyerEmail</div></td>
-                    <td>@a.TicketTypeName</td>
-                    <td><code>@a.TicketCode[..8]…</code></td>
-                    <td>
-                        @switch (a.Status)
-                        {
-                            case TicketStatus.Used:
-                                <span class="status status-ok">Đã check-in</span>
-                                break;
-                            case TicketStatus.Cancelled:
-
-                                <span class="status status-off">Đã hủy</span>
-                                break;
-                            default:
-
-                                <span class="status status-wait">Chưa check-in</span>
-                                break;
-                        }
-                    </td>
-                    <td>@(a.CheckedInAt?.ToString("HH:mm dd/MM/yyyy") ?? "—")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+<div class="panel p-0 overflow-hidden">
+    @if (!Model.Attendees.Items.Any())
+    {
+        <div class="empty">
+            <div style="font-size:3rem">🎫</div>
+            <p class="mb-0">Chưa có người tham dự nào khớp điều kiện.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead style="background: #faf8ff;">
+                    <tr>
+                        <th class="ps-4">Người tham dự</th>
+                        <th>Loại vé</th>
+                        <th>Mã vé</th>
+                        <th>Mã đơn</th>
+                        <th>Trạng thái</th>
+                        <th class="pe-4">Thời gian check-in</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Attendees.Items)
+                    {
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold">@a.BuyerName</div>
+                                <div class="small text-muted">@a.BuyerEmail</div>
+                            </td>
+                            <td><span class="chip chip-static mb-0 py-1 px-2 small">@a.TicketTypeName</span></td>
+                            <td><code class="small">@a.TicketCode</code></td>
+                            <td class="small text-muted">@a.OrderCode</td>
+                            <td>
+                                @if (a.Status == TicketStatus.Used)
+                                {
+                                    <span class="status status-ok">Đã check-in</span>
+                                }
+                                else
+                                {
+                                    <span class="status status-wait">Chưa check-in</span>
+                                }
+                            </td>
+                            <td class="pe-4 small text-muted">
+                                @if (a.CheckedInAt.HasValue)
+                                {
+                                    <div>@a.CheckedInAt.Value.ToString("HH:mm:ss dd/MM/yyyy")</div>
+                                    @if (!string.IsNullOrEmpty(a.CheckedInByName))
+                                    {
+                                        <div>Bởi: @a.CheckedInByName</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="pb-3">
+            @await Html.PartialAsync("_Pagination", Model.Attendees)
+        </div>
+    }
 </div>
-@await Html.PartialAsync("_Pagination", Model.Result)
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('.pagination a.page-link').forEach(a => {
+            const p = a.dataset.page;
+            if (!p) return;
+            const params = new URLSearchParams(window.location.search);
+            params.set('page', p);
+            a.href = '?' + params.toString();
+        });
+    </script>
+}

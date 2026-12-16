@@ -2,19 +2,20 @@
 using Checkout.Models.Common;
 using Checkout.Models.Entities;
 using Checkout.Models.Enums;
-using Checkout.Models.ViewModels.Admin;
+using Checkout.Areas.Admin.Models;
 using Checkout.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace Checkout.Controllers;
+namespace Checkout.Areas.Admin.Controllers;
 
+[Area("Admin")]
 [Authorize(Policy = "AdminOnly")]
-public class AdminUsersController : Controller
+public class UsersController : Controller
 {
     private readonly ApplicationDbContext _db;
-    public AdminUsersController(ApplicationDbContext db) => _db = db;
+    public UsersController(ApplicationDbContext db) => _db = db;
 
     public async Task<IActionResult> Index(string? q, UserRole? role, int page = 1)
     {

@@ -26,7 +26,7 @@ public static class AuthHelper
 
     public static string HomeFor(UserRole role) => role switch
     {
-        UserRole.Admin => "/AdminEvents/Pending",
+        UserRole.Admin => "/Admin/Events/Pending",
         UserRole.Staff => "/CheckIn",
         _ => "/"
     };

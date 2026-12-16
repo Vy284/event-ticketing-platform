@@ -33,7 +33,7 @@ public static class CheckoutModuleExtensions
         // Bản dự phòng cho M3: nếu AddMyEventsModule (gọi sau) đăng ký QrService thật thì nó sẽ ghi đè
         services.TryAddScoped<IQrService, FakeQrService>();
 
-        // ===== XÓA 2 DÒNG NÀY (M1 đã đăng ký bản thật trong AddAccountModule, gọi sau nên đang ghi đè) =====
+        // ===== XÓA 2 DÒNG NÀY KHI MERGE (M1 đăng ký bản thật) =====
         services.AddScoped<IEmailService, FakeEmailService>();
         services.AddScoped<IWaitingListService, FakeWaitingListService>();
 

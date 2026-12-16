@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Checkout.Controllers;
 
-[Authorize(Roles = "Client")]
+[Authorize(Policy = "ClientOnly")]
 public class MyEventsController : Controller
 {
     private readonly IMyEventService _svc;
@@ -24,6 +24,14 @@ public class MyEventsController : Controller
     {
         ViewBag.Status = status;
         return View(await _svc.ListAsync(UserId, status, page));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var vm = await _svc.GetDetailAsync(UserId, id);
+        if (vm == null) return Forbid();
+        return View(vm);
     }
 
     [HttpGet]
@@ -52,7 +60,7 @@ public class MyEventsController : Controller
         if (vm.Status != EventStatus.Draft && vm.Status != EventStatus.Rejected)
         {
             TempData["Error"] = "Sự kiện này không thể sửa nữa.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Details), new { id });
         }
         vm.Categories = await _events.GetCategoriesAsync();
         return View(vm);
@@ -61,26 +69,86 @@ public class MyEventsController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public Task<IActionResult> Edit(int id, EventFormViewModel vm, string? submit)
     {
-        vm.Id = id;   // lấy Id từ URL, không tin dữ liệu form
+        vm.Id = id;
         return HandleSaveAsync(vm, submit, nameof(Edit));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Submit(int id)
+    public async Task<IActionResult> Submit(int id, string? returnUrl)
     {
-        var (ok, error) = await _svc.SubmitAsync(UserId, id);
-        TempData[ok ? "Success" : "Error"] = ok ? "Đã gửi sự kiện cho Admin duyệt." : error;
-        return RedirectToAction(nameof(Index));
+        var res = await _svc.SubmitAsync(UserId, id);
+        if (res.Forbidden) return Forbid();
+        TempData[res.Ok ? "Success" : "Error"] = res.Ok ? "Đã gửi sự kiện cho Admin duyệt." : res.Error;
+        return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? Redirect(returnUrl)
+            : RedirectToAction(nameof(Index));
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Cancel(int id)
+    public async Task<IActionResult> Cancel(int id, string? returnUrl)
     {
-        var (ok, error) = await _svc.CancelAsync(UserId, id);
-        TempData[ok ? "Success" : "Error"] = ok
+        var res = await _svc.CancelAsync(UserId, id);
+        if (res.Forbidden) return Forbid();
+        TempData[res.Ok ? "Success" : "Error"] = res.Ok
             ? "Đã hủy sự kiện. Các đơn và vé liên quan đã bị hủy."
-            : error;
-        return RedirectToAction(nameof(Index));
+            : res.Error;
+        return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)
+            ? Redirect(returnUrl)
+            : RedirectToAction(nameof(Index));
+    }
+
+    // ============ GÁN / GỠ STAFF TRONG TRANG CHI TIẾT SỰ KIỆN ============
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddStaff(int id, int staffId)
+    {
+        var res = await _svc.AddStaffToEventAsync(UserId, id, staffId);
+        if (res.Forbidden) return Forbid();
+        TempData[res.Ok ? "Success" : "Error"] = res.Ok ? "Đã thêm nhân viên soát vé vào sự kiện." : res.Error;
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveStaff(int id, int staffId)
+    {
+        var res = await _svc.RemoveStaffFromEventAsync(UserId, id, staffId);
+        if (res.Forbidden) return Forbid();
+        TempData["Success"] = "Đã gỡ nhân viên khỏi sự kiện.";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    // ============ TRANG QUẢN LÝ STAFF CỦA BTC ============
+    [HttpGet]
+    public async Task<IActionResult> Staff(string? keyword, int? eventId)
+    {
+        var vm = await _svc.GetStaffManagementAsync(UserId, keyword, eventId);
+        return View(vm);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateStaff([Bind(Prefix = "CreateForm")] CreateStaffByClientViewModel form)
+    {
+        if (!ModelState.IsValid)
+        {
+            var err = ModelState.Values.SelectMany(v => v.Errors).FirstOrDefault()?.ErrorMessage
+                      ?? "Thông tin tài khoản Staff không hợp lệ.";
+            TempData["Error"] = err;
+            return RedirectToAction(nameof(Staff));
+        }
+
+        var res = await _svc.CreateStaffAsync(UserId, form);
+        TempData[res.Ok ? "Success" : "Error"] = res.Ok
+            ? $"Đã tạo tài khoản Staff \"{form.FullName}\" ({form.Email})."
+            : res.Error;
+        return RedirectToAction(nameof(Staff));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleStaffActive(int staffId)
+    {
+        var res = await _svc.ToggleStaffActiveAsync(UserId, staffId);
+        if (res.Forbidden) return Forbid();
+        TempData["Success"] = "Đã cập nhật trạng thái tài khoản nhân viên.";
+        return RedirectToAction(nameof(Staff));
     }
 
     private async Task<IActionResult> HandleSaveAsync(EventFormViewModel vm, string? submit, string viewName)
@@ -106,13 +174,13 @@ public class MyEventsController : Controller
 
         if (submit == "submit")
         {
-            var (ok2, error) = await _svc.SubmitAsync(UserId, id.Value);
-            TempData[ok2 ? "Success" : "Error"] = ok2 ? "Đã lưu và gửi sự kiện cho Admin duyệt." : error;
+            var res = await _svc.SubmitAsync(UserId, id.Value);
+            TempData[res.Ok ? "Success" : "Error"] = res.Ok ? "Đã lưu và gửi sự kiện cho Admin duyệt." : res.Error;
         }
         else
         {
             TempData["Success"] = "Đã lưu bản nháp.";
         }
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Details), new { id = id.Value });
     }
 }

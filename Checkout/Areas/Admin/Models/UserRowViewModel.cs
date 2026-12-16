@@ -1,6 +1,6 @@
 ﻿using Checkout.Models.Enums;
 
-namespace Checkout.Models.ViewModels.Admin;
+namespace Checkout.Areas.Admin.Models;
 
 public class UserRowViewModel
 {

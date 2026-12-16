@@ -1,4 +1,4 @@
-﻿@model Checkout.Models.Common.PagedResult<Checkout.Models.ViewModels.Admin.EventApprovalViewModel>
+﻿@model Checkout.Models.Common.PagedResult<Checkout.Areas.Admin.Models.EventApprovalViewModel>
 @{ ViewData["Title"] = "Duyệt sự kiện"; }
 
 <h2 class="page-title">Duyệt sự kiện</h2>
@@ -41,7 +41,7 @@ else
                         </form>
                         <form asp-action="Reject" asp-route-id="@ev.Id" method="post" class="d-flex gap-2 flex-grow-1">
                             <input name="reason" class="form-control" placeholder="Lý do từ chối (bắt buộc)" required />
-                            <button type="submit" class="btn btn-outline-danger rounded-pill px-3">Từ chối</button>
+                            <button type="submit" class="btn btn-outline-danger rounded-pill px-3 text-nowrap">Từ chối</button>
                         </form>
                     </div>
                 </div>
