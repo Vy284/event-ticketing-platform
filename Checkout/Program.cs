@@ -95,7 +95,6 @@ app.UseRouting();
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseCheckoutModule();
 
 app.MapStaticAssets();
 
