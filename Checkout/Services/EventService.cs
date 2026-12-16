@@ -22,9 +22,12 @@ public class EventService : IEventService
 
     private IQueryable<Event> OpenEvents()
     {
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow; // teamspec: lưu/so sánh UTC
         return _db.Events.AsNoTracking()
-            .Where(e => e.Status == EventStatus.Published && e.EndTime > now);
+            .Where(e => e.Status == EventStatus.Published
+                     && e.EndTime > now);
+        // TODO (khi M1 có OrganizerProfiles):
+        // && e.Organizer.OrganizerProfile.Status == OrganizerStatus.Approved
     }
 
     private IQueryable<EventCardViewModel> ToCards(IQueryable<Event> q, int? userId)

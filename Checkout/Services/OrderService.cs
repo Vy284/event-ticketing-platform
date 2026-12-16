@@ -44,62 +44,116 @@ public class OrderService : IOrderService
     {
         await ExpireOverdueOrdersAsync();
 
-        var wanted = quantities.Where(x => x.Value > 0).ToList();
-        if (wanted.Count == 0) return new(false, Error: "Bạn chưa chọn vé nào.");
+        var wanted = quantities.Where(x => x.Value > 0)
+                               .OrderBy(x => x.Key)          // theo TicketTypeId → tránh deadlock
+                               .ToList();
+        if (wanted.Count == 0)
+            return new(false, Error: "Bạn chưa chọn vé nào.");
+
         if (wanted.Any(x => x.Value > _opt.MaxTicketsPerType))
             return new(false, Error: $"Tối đa {_opt.MaxTicketsPerType} vé cho mỗi loại vé.");
 
+        // Mỗi người chỉ 1 đơn PendingPayment
         var existingId = await GetPendingOrderIdAsync(buyerId);
-        if (existingId != null) return new(true, existingId, IsExisting: true);
+        if (existingId != null)
+            return new(true, existingId, IsExisting: true);
 
-        var now = DateTime.Now;
-        var ev = await _db.Events.AsNoTracking().Include(e => e.TicketTypes)
-            .FirstOrDefaultAsync(e => e.Id == eventId);
-        if (ev == null || ev.Status != EventStatus.Published || ev.EndTime <= now)
-            return new(false, Error: "Sự kiện không còn mở bán.");
+        var now = DateTime.UtcNow; // teamspec: lưu/so sánh UTC
 
-        decimal total = 0;
-        var items = new List<OrderItem>();
-        foreach (var (typeId, qty) in wanted)
-        {
-            var t = ev.TicketTypes.FirstOrDefault(x => x.Id == typeId);
-            if (t == null) return new(false, Error: "Loại vé không hợp lệ.");
-            if (now < t.SaleStartTime || now > t.SaleEndTime)
-                return new(false, Error: $"Loại vé \"{t.Name}\" chưa hoặc không còn mở bán.");
-            total += t.Price * qty;
-            items.Add(new OrderItem { TicketTypeId = t.Id, Quantity = qty, UnitPrice = t.Price });
-        }
-
-        var isFree = total == 0;
-        var order = new Order
-        {
-            EventId = eventId,
-            BuyerId = buyerId,
-            OrderCode = "ORD-" + Guid.NewGuid().ToString("N")[..10].ToUpper(),
-            TotalAmount = total,
-            Status = isFree ? OrderStatus.Paid : OrderStatus.PendingPayment,
-            PaymentMethod = isFree ? "Free" : null,
-            PaidAt = isFree ? now : null,
-            ExpiresAt = now.AddMinutes(_opt.ReservationMinutes),
-            CreatedAt = now,
-            Items = items
-        };
-        if (isFree)
-            foreach (var it in items)
-                for (var n = 0; n < it.Quantity; n++)
-                    order.Tickets.Add(NewTicket(it.TicketTypeId));
-
+        // ===== 1 transaction =====
         await using var tx = await _db.Database.BeginTransactionAsync();
         try
         {
+            // Khóa sự kiện (UPDLOCK) – teamspec 1.4
+            var ev = await _db.Events
+                .FromSqlRaw(
+                    "SELECT * FROM Events WITH (UPDLOCK) WHERE Id = {0}", eventId)
+                .Include(e => e.TicketTypes)
+                .FirstOrDefaultAsync();
+
+            if (ev == null
+                || ev.Status != EventStatus.Published
+                || ev.EndTime <= now)
+            {
+                await tx.RollbackAsync();
+                return new(false, Error: "Sự kiện không còn mở bán.");
+            }
+            // TODO (khi M1 có OrganizerProfiles):
+            // kiểm tra Organizer Profile Status == Approved
+
+            decimal total = 0;
+            var items = new List<OrderItem>();
+
+            foreach (var (typeId, qty) in wanted)
+            {
+                var t = ev.TicketTypes.FirstOrDefault(x => x.Id == typeId);
+                if (t == null)
+                {
+                    await tx.RollbackAsync();
+                    return new(false, Error: "Loại vé không hợp lệ.");
+                }
+                if (now < t.SaleStartTime || now > t.SaleEndTime)
+                {
+                    await tx.RollbackAsync();
+                    return new(false, Error: $"Loại vé \"{t.Name}\" chưa hoặc không còn mở bán.");
+                }
+
+                // Giới hạn tối đa vé / loại / người mua (Paid + PendingPayment)
+                var alreadyBought = await _db.OrderItems
+                    .Where(oi => oi.TicketTypeId == typeId
+                              && oi.Order.BuyerId == buyerId
+                              && (oi.Order.Status == OrderStatus.Paid
+                               || oi.Order.Status == OrderStatus.PendingPayment))
+                    .SumAsync(oi => (int?)oi.Quantity) ?? 0;
+
+                if (alreadyBought + qty > _opt.MaxTicketsPerType)
+                {
+                    await tx.RollbackAsync();
+                    return new(false, Error:
+                        $"Bạn đã có {alreadyBought} vé \"{t.Name}\". Tối đa {_opt.MaxTicketsPerType} vé/loại.");
+                }
+
+                total += t.Price * qty;
+                items.Add(new OrderItem
+                {
+                    TicketTypeId = t.Id,
+                    Quantity = qty,
+                    UnitPrice = t.Price
+                });
+            }
+
+            var isFree = total == 0;
+
+            var order = new Order
+            {
+                EventId = eventId,
+                BuyerId = buyerId,
+                OrderCode = "ORD-" + Guid.NewGuid().ToString("N")[..10].ToUpper(),
+                TotalAmount = total,
+                Status = isFree ? OrderStatus.Paid : OrderStatus.PendingPayment,
+                PaymentMethod = isFree ? "Free" : null,
+                PaidAt = isFree ? now : null,
+                ExpiresAt = now.AddMinutes(_opt.ReservationMinutes),
+                CreatedAt = now,
+                Items = items
+            };
+
+            if (isFree)
+            {
+                foreach (var it in items)
+                    for (var n = 0; n < it.Quantity; n++)
+                        order.Tickets.Add(NewTicket(it.TicketTypeId));
+            }
+
+            // Trừ kho có điều kiện – không bán lố
             foreach (var it in items)
             {
-                var id = it.TicketTypeId;
-                var qty = it.Quantity;
                 var affected = await _db.TicketTypes
-                    .Where(t => t.Id == id && t.AvailableQuantity >= qty)
-                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.AvailableQuantity,
-                                                           t => t.AvailableQuantity - qty));
+                    .Where(t => t.Id == it.TicketTypeId && t.AvailableQuantity >= it.Quantity)
+                    .ExecuteUpdateAsync(s => s.SetProperty(
+                        t => t.AvailableQuantity,
+                        t => t.AvailableQuantity - it.Quantity));
+
                 if (affected == 0)
                 {
                     await tx.RollbackAsync();
@@ -110,28 +164,34 @@ public class OrderService : IOrderService
             _db.Orders.Add(order);
             await _db.SaveChangesAsync();
             await tx.CommitAsync();
+
+            if (isFree)
+                await SafeSendConfirmationAsync(order.Id);
+
+            return new(true, order.Id, IsFree: isFree);
         }
         catch (DbUpdateException)
         {
             await tx.RollbackAsync();
             _db.ChangeTracker.Clear();
+
+            // Race: đã có đơn PendingPayment → trả về đơn đó
             var pid = await GetPendingOrderIdAsync(buyerId);
             if (pid != null) return new(true, pid, IsExisting: true);
             throw;
         }
-
-        if (isFree) await SafeSendConfirmationAsync(order.Id);
-        return new(true, order.Id, IsFree: isFree);
     }
 
     // ============ THANH TOÁN SANDBOX ============
     public async Task<PayOutcome> PayAsync(int orderId, int buyerId, bool success)
     {
-        var current = await _db.Orders.AsNoTracking()
+        var orderInfo = await _db.Orders.AsNoTracking()
             .Where(o => o.Id == orderId && o.BuyerId == buyerId)
-            .Select(o => (OrderStatus?)o.Status).FirstOrDefaultAsync();
-        if (current == null) return PayOutcome.NotFound;
-        if (current == OrderStatus.Paid) return PayOutcome.Paid;
+            .Select(o => new { o.Status, o.EventId, o.ExpiresAt })
+            .FirstOrDefaultAsync();
+
+        if (orderInfo == null) return PayOutcome.NotFound;
+        if (orderInfo.Status == OrderStatus.Paid) return PayOutcome.Paid;
 
         if (!success)
         {
@@ -139,11 +199,29 @@ public class OrderService : IOrderService
             return PayOutcome.Failed;
         }
 
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
+
         await using var tx = await _db.Database.BeginTransactionAsync();
 
+        // Kiểm tra lại sự kiện còn Published (teamspec 1.4 bước 2)
+        var evOk = await _db.Events.AsNoTracking()
+            .AnyAsync(e => e.Id == orderInfo.EventId
+                        && e.Status == EventStatus.Published
+                        && e.EndTime > now);
+        // TODO: && OrganizerProfile.Status == Approved
+
+        if (!evOk)
+        {
+            // Không sinh vé → trả kho + NeedsRefund (sau này)
+            await tx.RollbackAsync();
+            await ReleaseOrderAsync(orderId, OrderStatus.Cancelled);
+            return PayOutcome.Failed;
+        }
+
         var affected = await _db.Orders
-            .Where(o => o.Id == orderId && o.Status == OrderStatus.PendingPayment && o.ExpiresAt > now)
+            .Where(o => o.Id == orderId
+                     && o.Status == OrderStatus.PendingPayment
+                     && o.ExpiresAt > now)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(o => o.Status, OrderStatus.Paid)
                 .SetProperty(o => o.PaidAt, now)
@@ -153,12 +231,18 @@ public class OrderService : IOrderService
         {
             await tx.RollbackAsync();
             await ReleaseOrderAsync(orderId, OrderStatus.Expired);
-            var st = await _db.Orders.AsNoTracking().Where(o => o.Id == orderId)
-                .Select(o => o.Status).FirstAsync();
+            var st = await _db.Orders.AsNoTracking()
+                .Where(o => o.Id == orderId)
+                .Select(o => o.Status)
+                .FirstAsync();
             return st == OrderStatus.Paid ? PayOutcome.Paid : PayOutcome.Expired;
         }
 
-        var items = await _db.OrderItems.AsNoTracking().Where(i => i.OrderId == orderId).ToListAsync();
+        // Sinh Ticket
+        var items = await _db.OrderItems.AsNoTracking()
+            .Where(i => i.OrderId == orderId)
+            .ToListAsync();
+
         foreach (var it in items)
             for (var n = 0; n < it.Quantity; n++)
             {
@@ -166,6 +250,7 @@ public class OrderService : IOrderService
                 t.OrderId = orderId;
                 _db.Tickets.Add(t);
             }
+
         await _db.SaveChangesAsync();
         await tx.CommitAsync();
 
@@ -176,7 +261,7 @@ public class OrderService : IOrderService
     // ============ NHẢ VÉ ĐƠN HẾT HẠN ============
     public async Task<int> ExpireOverdueOrdersAsync()
     {
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         var ids = await _db.Orders.AsNoTracking()
             .Where(o => o.Status == OrderStatus.PendingPayment && o.ExpiresAt <= now)
             .Select(o => o.Id).ToListAsync();
@@ -227,7 +312,7 @@ public class OrderService : IOrderService
         {
             vm.CancelDeadline = vm.EventStart.AddHours(-_opt.CancelBeforeHours);
             vm.CanCancel = vm.Status == OrderStatus.Paid
-                           && DateTime.Now <= vm.CancelDeadline
+                           && DateTime.UtcNow <= vm.CancelDeadline
                            && vm.Tickets.All(t => t.Status == TicketStatus.Active);
         }
         return vm;
@@ -272,7 +357,7 @@ public class OrderService : IOrderService
         }
         if (o.Status != OrderStatus.Paid) return (false, "Đơn này không thể hủy.");
 
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         if (o.Start - now < TimeSpan.FromHours(_opt.CancelBeforeHours))
             return (false, $"Chỉ được hủy trước giờ bắt đầu ít nhất {_opt.CancelBeforeHours} giờ.");
         if (await _db.Tickets.AnyAsync(t => t.OrderId == orderId && t.Status == TicketStatus.Used))
@@ -303,7 +388,7 @@ public class OrderService : IOrderService
     // ============ HỦY HÀNG LOẠT KHI SỰ KIỆN BỊ HỦY (M3 gọi) ============
     public async Task<List<int>> CancelOrdersByEventAsync(int eventId)
     {
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         var ids = await _db.Orders.AsNoTracking()
             .Where(o => o.EventId == eventId &&
                         (o.Status == OrderStatus.PendingPayment || o.Status == OrderStatus.Paid))

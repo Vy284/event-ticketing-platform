@@ -37,8 +37,14 @@ public class EventsController : Controller
 
     public async Task<IActionResult> Details(int id)
     {
+        var now = DateTime.UtcNow;
+
         var vm = await _db.Events.AsNoTracking()
-            .Where(e => e.Id == id && e.Status == EventStatus.Published)
+            .Where(e => e.Id == id
+                     && e.Status == EventStatus.Published
+                     && e.EndTime > now)
+            // TODO (khi M1 có OrganizerProfiles):
+            // && e.Organizer.OrganizerProfile.Status == OrganizerStatus.Approved
             .Select(e => new EventDetailViewModel
             {
                 Id = e.Id,
