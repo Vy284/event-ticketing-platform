@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Checkout.Migrations
 {
     /// <inheritdoc />
-    public partial class TempM2 : Migration
+    public partial class AddPaymentTransactionAndScheduleChanged : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

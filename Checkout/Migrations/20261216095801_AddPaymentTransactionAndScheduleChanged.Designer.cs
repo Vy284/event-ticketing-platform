@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Checkout.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261216092553_TempM2")]
-    partial class TempM2
+    [Migration("20261216095801_AddPaymentTransactionAndScheduleChanged")]
+    partial class AddPaymentTransactionAndScheduleChanged
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
