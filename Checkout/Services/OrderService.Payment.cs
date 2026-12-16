@@ -111,11 +111,12 @@ public partial class OrderService : IPaymentService
                     // Khóa sự kiện, kiểm tra còn bán được không
                     await _db.Database.ExecuteSqlInterpolatedAsync(
                         $"SELECT Id FROM Events WITH (UPDLOCK, ROWLOCK) WHERE Id = {order.EventId}");
-                    var evStatus = await _db.Events.AsNoTracking()
-                        .Where(e => e.Id == order.EventId).Select(e => e.Status).FirstAsync();
+
+                    // SỬA: đọc cả sự kiện để kiểm tra Published + chưa kết thúc bằng CheckSellable
+                    var ev = await _db.Events.AsNoTracking().FirstAsync(e => e.Id == order.EventId);
 
                     // TODO(M1): thêm điều kiện sự kiện Suspended và OrganizerProfiles.Status != Approved
-                    if (evStatus != EventStatus.Published)
+                    if (CheckSellable(ev, AppClock.Now) != null)   // SỬA
                     {
                         returned = await ReleaseCoreAsync(order.Id, OrderStatus.Cancelled) ?? new();
                         txn.Status = PaymentStatus.NeedsRefund;

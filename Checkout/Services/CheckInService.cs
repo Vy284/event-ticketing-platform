@@ -40,6 +40,11 @@ public class CheckInService : ICheckInService
     private readonly ApplicationDbContext _db;
     private readonly BookingOptions _opt;
 
+    public CheckInService(ApplicationDbContext db, IOptions<BookingOptions> opt)
+    {
+        _db = db; _opt = opt.Value;
+    }
+
     public Task<List<AssignedEventRow>> GetAssignedEventsAsync(int staffId)
     {
         return _db.Events.AsNoTracking()
@@ -82,6 +87,8 @@ public class CheckInService : ICheckInService
                 TypeName = x.TicketType.Name,
                 EventId = x.Order.EventId,
                 Title = x.Order.Event.Title,
+                Start = x.Order.Event.StartTime,
+                End = x.Order.Event.EndTime,
                 EventStatus = x.Order.Event.Status,
                 OrderStatus = x.Order.Status,
                 Buyer = x.Order.Buyer.FullName
@@ -112,6 +119,13 @@ public class CheckInService : ICheckInService
             return new(false, "already_used", $"Vé đã được sử dụng lúc {t.CheckedInAt:HH:mm dd/MM/yyyy}.", t.Title, t.TypeName, t.Buyer, t.CheckedInAt);
 
         var now = DateTime.Now;
+
+        // Chỉ soát vé trong khung giờ: từ N giờ trước khi bắt đầu đến khi sự kiện kết thúc
+        var opens = t.Start.AddHours(-_opt.CheckInOpenBeforeHours);
+        if (now < opens)
+            return new(false, "outside_window", $"Chưa đến giờ soát vé (mở từ {opens:HH:mm dd/MM/yyyy}).", t.Title, t.TypeName, t.Buyer);
+        if (now > t.End)
+            return new(false, "outside_window", "Sự kiện đã kết thúc, không còn soát vé.", t.Title, t.TypeName, t.Buyer);
 
         // Cập nhật nguyên tử: hai thiết bị quét cùng lúc thì chỉ một bên thành công
         var n = await _db.Tickets
