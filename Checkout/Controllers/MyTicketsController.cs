@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using Checkout.Models.Enums;
 using Checkout.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -37,7 +36,15 @@ public class MyTicketsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    // Tải ảnh QR của một vé thuộc quyền sở hữu của người dùng
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Resend(int id)
+    {
+        if (!await _orders.OwnsOrderAsync(id, UserId)) return NotFound();   // kiểm tra quyền ở server
+        var (ok, error) = await _orders.ResendTicketsAsync(id);
+        TempData[ok ? "Success" : "Error"] = ok ? "Đã gửi lại email vé." : error;
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     public async Task<IActionResult> Download(string ticketCode)
     {
         if (string.IsNullOrWhiteSpace(ticketCode)) return NotFound();

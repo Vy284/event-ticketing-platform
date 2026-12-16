@@ -41,6 +41,7 @@ public class Event
     public string? RejectionReason { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? CancelledAt { get; set; }
+    public DateTime? ScheduleChangedAt { get; set; }   // M3 ghi khi đổi giờ/địa điểm; M2 dùng cho quy tắc hủy vé
 
     public User Organizer { get; set; } = null!;
     public Category Category { get; set; } = null!;

@@ -1,4 +1,6 @@
-﻿namespace Checkout.Models.ViewModels.Events;
+﻿using Checkout.Services;
+
+namespace Checkout.Models.ViewModels.Events;
 
 public class TicketTypeOptionViewModel
 {
@@ -8,8 +10,10 @@ public class TicketTypeOptionViewModel
     public int Available { get; set; }
     public DateTime SaleStartTime { get; set; }
     public DateTime SaleEndTime { get; set; }
+    public int BuyerRemaining { get; set; }     // còn mua thêm được bao nhiêu (đã trừ vé đã mua/đang giữ)
 
-    public bool CanBuy => Available > 0 && DateTime.Now >= SaleStartTime && DateTime.Now <= SaleEndTime;
+    public bool CanBuy => Available > 0 && BuyerRemaining > 0
+                          && AppClock.Now >= SaleStartTime && AppClock.Now <= SaleEndTime;
 }
 
 public class EventDetailViewModel
@@ -26,6 +30,7 @@ public class EventDetailViewModel
     public string OrganizerName { get; set; } = string.Empty;
     public bool IsOwner { get; set; }
     public int MaxPerType { get; set; }
+    public int? PendingOrderId { get; set; }
     public List<TicketTypeOptionViewModel> TicketTypes { get; set; } = new();
     public bool IsLiked { get; set; }
     public int LikeCount { get; set; }

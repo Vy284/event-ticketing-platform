@@ -19,6 +19,7 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="QRCoder" Version="1.9.0" />
+		<PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
 	</ItemGroup>
 
 </Project>

@@ -19,6 +19,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<EventLike> EventLikes => Set<EventLike>();
     public DbSet<OrganizerFollow> OrganizerFollows => Set<OrganizerFollow>();
     public DbSet<WaitingList> WaitingLists => Set<WaitingList>();
+    public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -82,6 +83,17 @@ public class ApplicationDbContext : DbContext
         b.Entity<WaitingList>(e => e.HasIndex(x => new { x.TicketTypeId, x.UserId }).IsUnique());
 
         b.Entity<EventComment>(e => e.HasIndex(x => x.EventId));
+
+        b.Entity<PaymentTransaction>(e =>
+        {
+            e.Property(x => x.Amount).HasPrecision(18, 0);
+            e.Property(x => x.Provider).HasMaxLength(30);
+            e.Property(x => x.TxnRef).HasMaxLength(100);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => new { x.Provider, x.TxnRef, x.Type }).IsUnique();
+            e.HasIndex(x => x.OrderId);
+        });
 
         // Restrict mọi khóa ngoại để tránh lỗi multiple cascade paths
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(t => t.GetForeignKeys()))

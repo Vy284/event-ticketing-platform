@@ -10,5 +10,12 @@
         @(Model.Status == OrderStatus.Expired ? "đã hết thời gian giữ chỗ" : "đã bị hủy hoặc thanh toán thất bại").
         Vé đã được trả về kho.
     </p>
+    @if (Model.HasRefundPending)
+    {
+        <div class="alert alert-warning text-start">
+            Hệ thống đã ghi nhận tiền thanh toán nhưng không thể xác nhận đơn này (đơn đã hết hạn, bị hủy
+            hoặc sự kiện không còn mở bán). Khoản tiền sẽ được hoàn lại (mô phỏng, không chuyển tiền thật).
+        </div>
+    }
     <a class="btn btn-brand" asp-controller="Events" asp-action="Details" asp-route-id="@Model.EventId">Đặt lại</a>
 </div>

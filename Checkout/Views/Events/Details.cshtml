@@ -76,6 +76,14 @@
 
             <h5 class="mb-3">Chọn vé</h5>
 
+            @if (Model.PendingOrderId != null)
+            {
+                <div class="alert alert-info">
+                    Bạn đang có một đơn chờ thanh toán.
+                    <a asp-controller="Checkout" asp-action="Payment" asp-route-id="@Model.PendingOrderId">Tiếp tục thanh toán</a>
+                </div>
+            }
+
             <form id="reserve-form"
                   asp-controller="Checkout"
                   asp-action="Reserve"
@@ -86,9 +94,7 @@
                 @for (var i = 0; i < Model.TicketTypes.Count; i++)
                 {
                     var t = Model.TicketTypes[i];
-                    var max = t.CanBuy
-                        ? Math.Min(Model.MaxPerType, t.Available)
-                        : 0;
+                    var max = t.CanBuy ? Math.Min(t.BuyerRemaining, t.Available) : 0;
 
                     <div class="tt @(t.CanBuy ? "" : "tt-off")"
                          data-price="@((long)t.Price)">
@@ -104,11 +110,11 @@
                         </div>
 
                         <small class="text-muted">
-                            @(t.Available <= 0
-                                ? "Hết vé"
-                                : t.CanBuy
-                                    ? $"Còn {t.Available} vé"
-                                    : "Chưa mở bán")
+                            @(t.Available <= 0 ? "Hết vé"
+                              : t.BuyerRemaining <= 0 ? $"Bạn đã đạt giới hạn {Model.MaxPerType} vé"
+                              : !t.CanBuy ? "Chưa mở bán"
+                              : t.BuyerRemaining < Model.MaxPerType ? $"Còn {t.Available} vé · bạn mua thêm được {t.BuyerRemaining}"
+                              : $"Còn {t.Available} vé")
                         </small>
 
                         <input type="hidden"
@@ -158,16 +164,6 @@
                 {
                     <div class="alert alert-warning mb-0">
                         Chỉ tài khoản Client mới đặt được vé.
-                    </div>
-                }
-                else if (Model.IsOwner)
-                {
-                    <div class="alert alert-info mb-0">
-                        Bạn là người tổ chức sự kiện này nên không thể đặt vé.
-
-                        <a href="/MyEvents/Edit/@Model.Id">
-                            Quản lý sự kiện
-                        </a>
                     </div>
                 }
                 else

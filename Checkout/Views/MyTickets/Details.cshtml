@@ -43,6 +43,10 @@
     <h5 class="mt-4 mb-3">Vé của bạn (@Model.Tickets.Count)</h5>
     <partial name="_TicketCards" model="Model" />
 
+    <form asp-action="Resend" asp-route-id="@Model.Id" method="post" class="mb-3">
+        <button type="submit" class="btn btn-sm btn-outline-brand px-3">✉ Gửi lại email vé</button>
+    </form>
+
     <div class="panel">
         @if (Model.CanCancel)
         {

@@ -14,11 +14,13 @@ public class EventsController : Controller
 {
     private readonly ApplicationDbContext _db;
     private readonly IEventService _events;
+    private readonly IOrderService _orders;
     private readonly BookingOptions _opt;
 
-    public EventsController(ApplicationDbContext db, IEventService events, IOptions<BookingOptions> opt)
+    public EventsController(ApplicationDbContext db, IEventService events, IOrderService orders,
+                            IOptions<BookingOptions> opt)
     {
-        _db = db; _events = events; _opt = opt.Value;
+        _db = db; _events = events; _orders = orders; _opt = opt.Value;
     }
 
     public async Task<IActionResult> Index([FromQuery] EventFilterViewModel filter)
@@ -66,8 +68,22 @@ public class EventsController : Controller
         if (vm == null) return NotFound();
 
         var uid = User.GetUserId();
-        vm.MaxPerType = _opt.MaxTicketsPerType;
-        vm.IsOwner = uid == vm.OrganizerId;
+        var max = _opt.MaxTicketsPerBuyer;
+        vm.MaxPerType = max;
+        vm.IsOwner = uid == vm.OrganizerId;   // chỉ để hiện nút "Quản lý sự kiện", KHÔNG chặn mua
+
+        var bought = new Dictionary<int, int>();
+        if (uid != null && User.IsInRole("Client"))
+        {
+            bought = await _orders.GetPurchasedByTypeAsync(uid.Value, id);
+            vm.PendingOrderId = await _orders.GetPendingOrderIdAsync(uid.Value);
+            // Session chỉ là gợi ý: đồng bộ theo database
+            if (vm.PendingOrderId == null) HttpContext.Session.Remove("PendingOrderId");
+            else HttpContext.Session.SetInt32("PendingOrderId", vm.PendingOrderId.Value);
+        }
+        foreach (var t in vm.TicketTypes)
+            t.BuyerRemaining = Math.Max(0, max - bought.GetValueOrDefault(t.Id));
+
         vm.LikeCount = await _db.EventLikes.CountAsync(l => l.EventId == id);
         vm.IsLiked = uid != null && await _db.EventLikes.AnyAsync(l => l.EventId == id && l.UserId == uid.Value);
         return View(vm);

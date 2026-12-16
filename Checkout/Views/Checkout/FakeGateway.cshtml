@@ -1,0 +1,21 @@
+﻿@model Checkout.Models.ViewModels.Checkout.FakeGatewayViewModel
+@{
+    ViewData["Title"] = "Cổng thanh toán giả lập";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="panel text-center">
+            <h3 class="page-title mb-1">Cổng thanh toán giả lập</h3>
+            <p class="text-muted mb-1">Đơn <strong>@Model.OrderCode</strong> · @Model.EventTitle</p>
+            <div class="total-row"><span>Số tiền</span><strong>@Model.Amount.ToString("N0") đ</strong></div>
+
+            <form asp-action="FakeGatewayResult" method="post" class="d-flex gap-2 mt-3">
+                <input type="hidden" name="txnRef" value="@Model.TxnRef" />
+                <button type="submit" name="success" value="true" class="btn btn-brand flex-fill">Thanh toán thành công</button>
+                <button type="submit" name="success" value="false" class="btn btn-outline-secondary flex-fill rounded-pill">Thanh toán thất bại</button>
+            </form>
+            <small class="text-muted d-block mt-3">Chỉ dùng để demo. Sẽ tắt bằng <code>Booking:EnableFakeGateway</code> khi chạy VNPay thật.</small>
+        </div>
+    </div>
+</div>

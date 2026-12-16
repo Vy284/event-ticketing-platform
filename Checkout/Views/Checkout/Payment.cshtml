@@ -1,39 +1,59 @@
-﻿@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
-@{ ViewData["Title"] = "Thanh toán"; }
+﻿@model Checkout.Models.ViewModels.Checkout.PaymentViewModel
+@{
+    ViewData["Title"] = "Thanh toán";
+    var o = Model.Order;
+}
 
 <div class="row justify-content-center">
     <div class="col-lg-7">
         <div class="panel">
             <h3 class="page-title mb-1">Thanh toán</h3>
-            <p class="text-muted">Đơn <strong>@Model.OrderCode</strong> · @Model.EventTitle · @Model.EventStart.ToString("HH:mm dd/MM/yyyy")</p>
+            <p class="text-muted">Đơn <strong>@o.OrderCode</strong> · @o.EventTitle · @o.EventStart.ToString("HH:mm dd/MM/yyyy")</p>
 
             <table class="table align-middle">
                 <thead><tr><th>Loại vé</th><th class="text-center">SL</th><th class="text-end">Đơn giá</th></tr></thead>
                 <tbody>
-                @foreach (var i in Model.Items)
-                {
-                    <tr><td>@i.TicketTypeName</td><td class="text-center">@i.Quantity</td><td class="text-end">@i.UnitPrice.ToString("N0") đ</td></tr>
-                }
+                    @foreach (var i in o.Items)
+                    {
+                        <tr><td>@i.TicketTypeName</td><td class="text-center">@i.Quantity</td><td class="text-end">@i.UnitPrice.ToString("N0") đ</td></tr>
+                    }
                 </tbody>
             </table>
-            <div class="total-row"><span>Tổng thanh toán</span><strong>@Model.TotalAmount.ToString("N0") đ</strong></div>
+            <div class="total-row"><span>Tổng thanh toán</span><strong>@o.TotalAmount.ToString("N0") đ</strong></div>
 
             <div class="d-flex justify-content-between align-items-center bg-light rounded-3 p-3 mb-3">
                 <span>⏳ Giữ chỗ còn</span><span class="countdown" id="countdown"></span>
             </div>
 
-            <form asp-action="PaymentResult" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
-                <button type="submit" name="success" value="true" class="btn btn-brand flex-fill">Thanh toán thành công</button>
-                <button type="submit" name="success" value="false" class="btn btn-outline-secondary flex-fill rounded-pill">Thanh toán thất bại</button>
+            @if (Model.VnPayEnabled || Model.FakeEnabled)
+            {
+                <form asp-action="Pay" asp-route-id="@o.Id" method="post" class="d-grid gap-2">
+                    @if (Model.VnPayEnabled)
+                    {
+                        <button type="submit" name="provider" value="VNPay" class="btn btn-brand">Thanh toán qua VNPay (sandbox)</button>
+                    }
+                    @if (Model.FakeEnabled)
+                    {
+                        <button type="submit" name="provider" value="Fake" class="btn btn-outline-brand rounded-pill">Thanh toán giả lập (demo)</button>
+                    }
+                </form>
+            }
+            else
+            {
+                <div class="alert alert-warning">Hiện chưa có cổng thanh toán nào được bật.</div>
+            }
+
+            <form asp-action="CancelPending" asp-route-id="@o.Id" method="post" class="mt-3"
+                  onsubmit="return confirm('Hủy đơn đang chờ? Vé sẽ được trả về kho ngay.');">
+                <button type="submit" class="btn btn-link text-danger p-0">Hủy đơn này</button>
             </form>
-            <small class="text-muted d-block mt-3">Đây là trang thanh toán giả lập (sandbox) để demo.</small>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        let s = @Model.RemainingSeconds;
+        let s = @o.RemainingSeconds;
         const el = document.getElementById('countdown');
         function tick() {
             if (s <= 0) { el.textContent = 'Hết hạn'; location.reload(); return; }

@@ -1,0 +1,11 @@
+﻿@model Checkout.Models.ViewModels.Checkout.OrderDetailViewModel
+@{
+    ViewData["Title"] = "Đang xác nhận thanh toán";
+}
+<meta http-equiv="refresh" content="3" />
+
+<div class="panel text-center">
+    <div style="font-size:3rem">⏳</div>
+    <h3 class="page-title mb-1">Đang xác nhận thanh toán…</h3>
+    <p class="text-muted mb-0">Đơn <strong>@Model.OrderCode</strong>. Trang tự cập nhật sau vài giây, vui lòng không đóng.</p>
+</div>

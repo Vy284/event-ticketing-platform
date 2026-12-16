@@ -22,7 +22,7 @@ public class EventService : IEventService
 
     private IQueryable<Event> OpenEvents()
     {
-        var now = DateTime.Now;
+        var now = AppClock.Now;
         return _db.Events.AsNoTracking()
             .Where(e => e.Status == EventStatus.Published && e.EndTime > now);
     }
